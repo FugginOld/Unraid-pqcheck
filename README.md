@@ -1,9 +1,9 @@
 # pqcheck
 
-**Is your homelab post-quantum yet?** `pqcheck` checks your SSH servers and TLS services (web UIs, reverse proxies, self-hosted apps) and tells you whether they use post-quantum key exchange.
+**Is your homelab post-quantum yet?** `pqcheck` checks your SSH servers and TLS services (web UIs, reverse proxies, self-hosted apps, devices on your Tailscale or NetBird mesh) and tells you whether they use post-quantum key exchange. Use it from a web page in your browser, or from the command line.
 
 ```
-pqcheck v0.2.0 · 6 services on 3 hosts · 1.4s
+pqcheck v0.3.4 · 6 services on 3 hosts · 1.4s
 
 10.99.0.167  proxmox.lan
   ✔ PQ             ssh :22   mlkem768x25519-sha256   OpenSSH 10.3
@@ -27,21 +27,30 @@ What to fix
 
 - **Needs no credentials and changes nothing.** It reads what each server offers before any login.
 - **Doesn't depend on your OpenSSL.** Most homelab hosts ship an OpenSSL too old to even *test* for ML-KEM. pqcheck builds its own handshakes, so it works from any machine.
+- **A throwaway web UI** (`pqcheck serve`) or a plain command, from the same tool.
 - **One static binary** for Linux, macOS, Windows and FreeBSD (amd64, arm64, armv7), plus a ~7 MB container.
 
 ## Why this matters
 
-Quantum computers that can break RSA and elliptic-curve crypto don't exist yet, but the estimates of how big they need to be keep falling, and Google and Microsoft have set 2029 deadlines to migrate. Anyone can record your encrypted traffic today and decrypt it later ("harvest now, decrypt later"). Post-quantum key exchange (ML-KEM, NIST FIPS 203) stops that, and most modern software already supports it. pqcheck shows you which of your services don't.
+Quantum computers that can break RSA and elliptic-curve crypto don't exist yet, but the estimates of how big they need to be keep falling, Google and Microsoft have set 2029 deadlines to migrate, and NIST retires RSA and elliptic-curve crypto after 2030 and bans it after 2035. Anyone can record your encrypted traffic today and decrypt it later ("harvest now, decrypt later"). Post-quantum key exchange (ML-KEM, NIST FIPS 203) stops that, and most modern software already supports it. pqcheck shows you which of your services don't.
 
 ## Quick start: the web UI
 
 Run this on TrueNAS or any Docker host on your network:
 
 ```bash
-docker run --rm -it --network host ghcr.io/serversathome/pqcheck serve
+docker run --rm -it --pull always --network host ghcr.io/serversathome/pqcheck serve
 ```
 
 It prints a link like `http://10.0.0.20:8484/?t=K7QF2-9XMBR` and the access code on its own. Open the link in your desktop browser (if your terminal drops the part after the port, as the TrueNAS web shell does, open `http://10.0.0.20:8484` and type the code), check the subnet it filled in, and press **Scan**. Results stream in as each server answers: a sortable, filterable table, a "what to fix" list you can click to see the affected services, a post-quantum score, and CSV/JSON export.
+
+**Running it from the TrueNAS web shell?** Anything running in that shell stops when the shell closes (leaving the Shell page, or the UI logging you out). Start pqcheck in the background instead, and show its output:
+
+```bash
+docker run -d --rm --name pqcheck --pull always --network host ghcr.io/serversathome/pqcheck serve && docker logs -f pqcheck
+```
+
+Closing the shell or pressing Ctrl+C then only stops the log view. `docker logs pqcheck` shows the link again, and `docker stop pqcheck` (or the page's **Shut down** button) ends it.
 
 It's built to be a throwaway:
 
@@ -49,8 +58,9 @@ It's built to be a throwaway:
 - **It stops by itself** after 15 minutes with no activity (`--idle 30m` to change, `--idle 0` to keep it running), when you press **Shut down** on the page, or on Ctrl+C.
 - **Each run has a new access code**, so nobody else on your network can use it. Wrong guesses are slowed down. Set a fixed one with `--token` or `PQCHECK_TOKEN` if you run it long-term.
 - **Subnet sweeps are limited to private ranges** (192.168.x, 10.x, 172.16–31.x, 100.64/10). Start it with `--allow-public` to change that. Single targets can be anything.
+- **A sweep covers up to 4,096 addresses** (a `/20`), so a typo can't start a scan of millions. For bigger networks, sweep in parts or list the hosts.
 
-**Tailscale and NetBird:** paste the output of `tailscale status` or `netbird status -d` into Extra targets as-is. pqcheck picks out every device's mesh address (100.64.0.0/10, and Tailscale's IPv6 range) with its name, and ignores the relays and public endpoints in that output. From the command line: `netbird status -d | pqcheck -f -`. pqcheck has to run on a machine that is on the mesh itself.
+**Tailscale and NetBird:** paste the output of `tailscale status` or `netbird status -d` into Extra targets as-is. pqcheck picks out every device's mesh address (100.64.0.0/10, and Tailscale's IPv6 range) with its name, and ignores the relays and public endpoints in that output. From the command line, pipe it in: `netbird status -d | pqcheck -f -` (with Docker: `netbird status -d | docker run --rm -i --network host ghcr.io/serversathome/pqcheck -f -`). pqcheck has to run on a machine that is on the mesh itself. Mesh ranges are too big to sweep, and peers are scattered across them, so pasting the peer list is the way in.
 
 **Reverse proxies (Nginx Proxy Manager, Traefik, Caddy):** a proxy only answers for the hostnames it serves, so a bare IP shows "server requires a hostname". Type one of its hostnames into the **Try** box on that row, or add `https://app.example.com` (or `https://10.0.0.5?sni=app.example.com`) to Extra targets. One hostname usually speaks for every site on that proxy, since they share the same TLS settings.
 
@@ -97,7 +107,7 @@ Other flags: `--color auto|always|never`, `--no-dns` (skip hostname lookups), `-
 | `host:port` | Port 22 is SSH, any other port is TLS |
 | `host` | Both SSH on 22 and TLS on 443; closed ports are skipped |
 
-Results are grouped by host, with the hostname from reverse DNS when you give an IP. If a TLS server refuses connections without a hostname (the TrueNAS web UI does), pqcheck retries with the reverse-DNS name, or you can pass one with `?sni=`.
+Results are grouped by host, with the hostname from reverse DNS when you give an IP. If a TLS server refuses connections without a hostname (reverse proxies like Nginx Proxy Manager do), pqcheck retries with the reverse-DNS name, or you can pass one with `?sni=`.
 
 **Check reverse-proxied apps by their public hostname**, not the proxy's IP: proxies pick the certificate and settings by hostname.
 
@@ -141,7 +151,7 @@ pqcheck --rules my-rules.json -f targets.txt
 
 ## What it doesn't check (yet)
 
-WireGuard-based VPNs (Tailscale, NetBird, Pangolin's tunnel, UniFi Site Magic/Teleport, plain WireGuard) don't use TLS or SSH, so a network probe can't see them. WireGuard has no post-quantum key exchange; the only protection is a pre-shared key. Local detectors for these are on the roadmap.
+**The WireGuard tunnels themselves.** Tailscale, NetBird, Pangolin's tunnel, UniFi Site Magic/Teleport and plain WireGuard don't speak TLS or SSH, so a network probe can't see their handshake. pqcheck does check everything that runs *inside* them (see Tailscale and NetBird above), and that's what matters: WireGuard's handshake is classical, so a recording of a tunnel is only safe if the SSH or HTTPS inside it is post-quantum. WireGuard's only post-quantum option today is a pre-shared key. Local detectors for these tunnels are on the roadmap.
 
 ## Roadmap
 
