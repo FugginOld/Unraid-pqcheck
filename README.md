@@ -50,6 +50,8 @@ It's built to be a throwaway:
 - **The link contains a one-time access code**, new every run, so nobody else on your network can use it. Set a fixed one with `--token` or `PQCHECK_TOKEN` if you run it long-term.
 - **Subnet sweeps are limited to private ranges** (192.168.x, 10.x, 172.16–31.x, 100.64/10). Start it with `--allow-public` to change that. Single targets can be anything.
 
+**Reverse proxies (Nginx Proxy Manager, Traefik, Caddy):** a proxy only answers for the hostnames it serves, so a bare IP shows "server requires a hostname". Type one of its hostnames into the **Try** box on that row, or add `https://app.example.com` (or `https://10.0.0.5?sni=app.example.com`) to Extra targets. One hostname usually speaks for every site on that proxy, since they share the same TLS settings.
+
 Other `serve` flags: `--listen :8484`, `--no-dns`, `--timeout`, `--concurrency`, `--rules`. If you run the binary on your desktop instead of in Docker, it opens your browser for you (`--no-open` to skip).
 
 ## Command line

@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/info", s.auth(s.info))
 	mux.HandleFunc("POST /api/scan", s.auth(s.scan))
 	mux.HandleFunc("POST /api/quit", s.auth(s.quitHandler))
+	mux.HandleFunc("POST /api/fixes", s.auth(s.fixes))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.touch()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -211,6 +212,20 @@ func (s *Server) quitHandler(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(200 * time.Millisecond)
 		s.stop("shut down from the web page")
 	}()
+}
+
+// fixes recomputes the advice list for a set of results the page holds
+// (after a single service was re-checked).
+func (s *Server) fixes(w http.ResponseWriter, r *http.Request) {
+	var rs []probe.Result
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&rs); err != nil {
+		httpError(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	report.Sort(rs)
+	fx, notes := report.Fixes(rs)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"fixes": fx, "notes": notes})
 }
 
 type scanRequest struct {

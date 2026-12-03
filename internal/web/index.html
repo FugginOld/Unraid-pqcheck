@@ -77,6 +77,10 @@ tr.flash td { animation: flash 1.2s ease-out; }
 .details { color:var(--muted); font-size:13px; }
 .details.err { color:var(--muted); font-style:italic; }
 tr.more td { background:#1b1b1b; padding:14px 18px 18px 54px; }
+.retry { display:flex; gap:8px; margin-top:8px; }
+.retry input { background:#141414; border:1px solid var(--border2); border-radius:8px; padding:6px 10px; font-family:var(--mono); font-size:13px; width:300px; outline:none; font-style:normal; color:var(--text); }
+.retry input:focus { border-color:var(--accent); }
+.retry .btn { padding:5px 12px; font-size:13px; font-style:normal; }
 .more h4 { margin:10px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
 .more h4:first-child { margin-top:0; }
 .algs { display:flex; flex-wrap:wrap; gap:6px; }
@@ -307,7 +311,7 @@ function render(flashKey) {
       <td><div class="host">${esc(r.host)}</div>${name && name !== r.host ? `<div class="hostname">${esc(name)}</div>` : ""}</td>
       <td class="svc">${esc(r.protocol)} :${r.port}</td>
       <td class="kex">${esc(kexText(r))}</td>
-      <td class="details${r.error ? " err" : ""}">${esc(detailText(r))}</td></tr>`;
+      <td class="details${r.error ? " err" : ""}">${esc(detailText(r))}${needsName(r) ? retryHTML(r) : ""}</td></tr>`;
     if (openKey === k) html += `<tr class="more"><td colspan="5">${moreHTML(r)}</td></tr>`;
   }
   tb.innerHTML = html;
@@ -319,6 +323,11 @@ function render(flashKey) {
     th.innerHTML = th.textContent.replace(/[▲▼]/g, "") + (th.dataset.k === sortKey ? `<span class="arrow">${sortDir > 0 ? "▲" : "▼"}</span>` : "");
   });
   renderCounts();
+}
+
+function needsName(r) { return r.protocol === "tls" && /requires a hostname|does not serve the hostname/.test(r.error || ""); }
+function retryHTML(r) {
+  return `<form class="retry" data-k="${esc(key(r))}"><input placeholder="e.g. app.example.com" spellcheck="false" autocomplete="off"><button class="btn">Try</button></form>`;
 }
 
 function moreHTML(r) {
@@ -342,6 +351,11 @@ function renderCounts() {
   for (const k of ["all", "PQ", "PQ-NONSTD", "CLASSICAL", "ERROR"]) $("n-" + k).textContent = c[k] || 0;
   const checked = results.filter(r => r.status !== "ERROR").length;
   const pq = (c["PQ"] || 0) + (c["PQ-NONSTD"] || 0);
+  if (!checked && !controller) {
+    $("score").innerHTML = `<span style="color:var(--dim)">–</span><small>post-quantum</small>`;
+    $("barfill").style.width = "0"; $("bar").classList.remove("has");
+    $("counts").innerHTML = results.length ? `<span>${icon("ERROR")}${c["ERROR"]} ${c["ERROR"] > 1 ? "Errors" : "Error"}</span><span class="muted">nothing could be checked yet</span>` : `<span class="muted">No services found</span>`;
+  }
   if (checked) {
     const pct = Math.floor(pq * 100 / checked);
     $("score").innerHTML = `${pct}%<small>post-quantum</small>`;
@@ -392,6 +406,7 @@ document.querySelector("thead").addEventListener("click", (e) => {
   render();
 });
 $("rows").addEventListener("click", (e) => {
+  if (e.target.closest(".retry")) return;
   const tr = e.target.closest("tr.row"); if (!tr) return;
   openKey = openKey === tr.dataset.k ? null : tr.dataset.k;
   render();
@@ -440,6 +455,50 @@ $("form").addEventListener("submit", async (e) => {
   }
 });
 $("cancel").onclick = () => controller && controller.abort();
+
+// Retry one TLS service with a hostname (reverse proxies like Nginx Proxy
+// Manager only answer for the sites they serve).
+$("rows").addEventListener("submit", async (e) => {
+  const form = e.target.closest(".retry"); if (!form) return;
+  e.preventDefault();
+  const name = form.querySelector("input").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!name) return;
+  const old = results.find(r => key(r) === form.dataset.k); if (!old) return;
+  const btn = form.querySelector("button"); btn.disabled = true; btn.textContent = "Checking…";
+  const host = old.host.includes(":") ? `[${old.host}]` : old.host;
+  try {
+    const resp = await fetch("/api/scan", { method: "POST", headers: H,
+      body: JSON.stringify({ subnets: "", targets: `https://${host}:${old.port}?sni=${encodeURIComponent(name)}` }) });
+    if (!resp.ok) { const j = await resp.json().catch(() => ({})); throw new Error(j.error || ("HTTP " + resp.status)); }
+    const text = await resp.text();
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      const ev = JSON.parse(line);
+      if (ev.type === "result") {
+        const nr = ev.result;
+        nr.hostname = name;
+        if (!nr.note) nr.note = `checked as ${name}`;
+        results = results.filter(r => key(r) !== form.dataset.k);
+        results.push(nr);
+        if (openKey === form.dataset.k) openKey = key(nr);
+        await refreshFixes();
+        render(key(nr));
+      }
+    }
+  } catch (err) {
+    $("err").textContent = err.message;
+    btn.disabled = false; btn.textContent = "Try";
+  }
+});
+
+// Recompute the fix list after a retry by asking the server, which owns the advice.
+async function refreshFixes() {
+  try {
+    const resp = await fetch("/api/fixes", { method: "POST", headers: H, body: JSON.stringify(results) });
+    if (resp.ok) { const j = await resp.json(); fixes = j.fixes || []; notes = j.notes || []; }
+  } catch (_) {}
+  renderFixes();
+}
 
 function setProgress(done, total, text) {
   $("progress").firstElementChild.style.width = (total ? Math.round(done * 100 / total) : 0) + "%";
