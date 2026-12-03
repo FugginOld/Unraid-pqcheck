@@ -1,0 +1,45 @@
+name: Bug report
+description: pqcheck crashed, hung, or the web UI or command line didn't behave as documented.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: pqcheck version
+      description: Output of `pqcheck --version`, or the version shown at the top of the web UI.
+      placeholder: v0.3.4
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you run it?
+      options:
+        - Web UI (pqcheck serve) in Docker
+        - Web UI (pqcheck serve) from a binary or go install
+        - Command line in Docker
+        - Command line from a binary or go install
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Where did you run it?
+      description: OS or appliance, plus the browser if it's a web UI problem.
+      placeholder: TrueNAS SCALE 25.10, Firefox 146
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Include any error message and the terminal output (`docker logs pqcheck` if it ran detached).
+    validations:
+      required: true

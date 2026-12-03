@@ -1,0 +1,49 @@
+name: A result looks wrong
+description: A server is reported as PQ, CLASSICAL or an error, and you think that's not right.
+labels: ["wrong result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! The more exact the details, the faster this gets fixed. Feel free to replace real hostnames or IPs with placeholders.
+  - type: input
+    id: version
+    attributes:
+      label: pqcheck version
+      description: Output of `pqcheck --version`, or the version shown at the top of the web UI.
+      placeholder: v0.3.4
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you run it?
+      options:
+        - Web UI (pqcheck serve) in Docker
+        - Web UI (pqcheck serve) from a binary or go install
+        - Command line in Docker
+        - Command line from a binary or go install
+    validations:
+      required: true
+  - type: textarea
+    id: row
+    attributes:
+      label: The result you got
+      description: Paste the row(s) from the output, or run the same target with `--json -v` and paste that.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+      description: For example "this is Caddy 2.10, which supports X25519MLKEM768" or "`ssh -vv` shows mlkem768x25519-sha256 being negotiated".
+    validations:
+      required: true
+  - type: textarea
+    id: server
+    attributes:
+      label: What's running on the server
+      description: Software and version (OpenSSH, nginx/OpenSSL, Caddy, Traefik, Nginx Proxy Manager, an appliance…), and anything in between such as a reverse proxy, Cloudflare or a VPN.
+    validations:
+      required: true

@@ -1,5 +1,10 @@
 # pqcheck
 
+[![CI](https://github.com/serversathome/pqcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/serversathome/pqcheck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/serversathome/pqcheck?sort=semver)](https://github.com/serversathome/pqcheck/releases/latest)
+[![Go](https://img.shields.io/github/go-mod/go-version/serversathome/pqcheck)](go.mod)
+[![License: MIT](https://img.shields.io/github/license/serversathome/pqcheck)](LICENSE)
+
 **Is your homelab post-quantum yet?** `pqcheck` checks your SSH servers and TLS services (web UIs, reverse proxies, self-hosted apps, devices on your Tailscale or NetBird mesh) and tells you whether they use post-quantum key exchange. Use it from a web page in your browser, or from the command line.
 
 ```
@@ -29,6 +34,8 @@ What to fix
 - **Doesn't depend on your OpenSSL.** Most homelab hosts ship an OpenSSL too old to even *test* for ML-KEM. pqcheck builds its own handshakes, so it works from any machine.
 - **A throwaway web UI** (`pqcheck serve`) or a plain command, from the same tool.
 - **One static binary** for Linux, macOS, Windows and FreeBSD (amd64, arm64, armv7), plus a ~7 MB container.
+
+![The pqcheck web UI after a scan: a results table, a post-quantum score and a "What to fix" list](docs/web-ui.png)
 
 ## Why this matters
 
@@ -160,6 +167,11 @@ pqcheck --rules my-rules.json -f targets.txt
 - STARTTLS (SMTP, IMAP, POP3), LDAPS, PostgreSQL/MySQL TLS, RDP, QUIC/HTTP/3
 - Discover targets from Docker/Traefik/Caddy labels
 - Prometheus exporter mode
+
+## Reporting problems
+
+- **A result looks wrong** (or a server shows as an error): [open an issue](https://github.com/serversathome/pqcheck/issues/new/choose) with the row from your output.
+- **A security problem in pqcheck itself**: please report it privately. See [SECURITY.md](SECURITY.md).
 
 ## License
 
