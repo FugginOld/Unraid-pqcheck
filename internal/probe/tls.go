@@ -45,9 +45,9 @@ type helloResult struct {
 }
 
 // TLS probes a TLS service (HTTPS, or anything that starts with a TLS handshake).
-func TLS(ctx context.Context, target, addr, sni string, opt Options) Result {
+func TLS(ctx context.Context, target, addr, sni string, opt Options) (res Result) {
 	start := time.Now()
-	res := Result{Target: target, Protocol: "tls", Address: addr}
+	res = Result{Target: target, Protocol: "tls", Address: addr}
 	defer func() { res.Duration = time.Since(start).Round(time.Millisecond).String() }()
 	r := opt.Rules
 

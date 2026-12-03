@@ -24,9 +24,9 @@ type sshKexInit struct {
 
 // SSH connects to an SSH server, reads its banner and the algorithm list it
 // sends in the clear before authentication, then disconnects. It never logs in.
-func SSH(ctx context.Context, target, addr string, opt Options) Result {
+func SSH(ctx context.Context, target, addr string, opt Options) (res Result) {
 	start := time.Now()
-	res := Result{Target: target, Protocol: "ssh", Address: addr}
+	res = Result{Target: target, Protocol: "ssh", Address: addr}
 	defer func() { res.Duration = time.Since(start).Round(time.Millisecond).String() }()
 
 	d := net.Dialer{Timeout: opt.Timeout}

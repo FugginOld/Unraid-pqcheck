@@ -11,4 +11,5 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}"
 FROM scratch
 COPY --from=build /pqcheck /pqcheck
 USER 65534:65534
+EXPOSE 8484
 ENTRYPOINT ["/pqcheck"]

@@ -10,18 +10,22 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/netip"
 	"os"
+	"os/exec"
 	"os/signal"
+	"runtime"
 	"runtime/debug"
+	"strconv"
 	"strings"
-	"sync"
+	"syscall"
 	"time"
 
 	"github.com/serversathome/pqcheck/internal/probe"
 	"github.com/serversathome/pqcheck/internal/report"
 	"github.com/serversathome/pqcheck/internal/rules"
+	"github.com/serversathome/pqcheck/internal/scan"
 	"github.com/serversathome/pqcheck/internal/target"
+	"github.com/serversathome/pqcheck/internal/web"
 )
 
 // Set at build time with -ldflags "-X main.version=..." by the release
@@ -46,6 +50,7 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 const usage = `pqcheck - is your homelab post-quantum yet?
 
 Usage:
+  pqcheck serve [flags]       open the web UI (see: pqcheck serve -h)
   pqcheck [flags] [target ...]
 
 Targets:
@@ -69,6 +74,9 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "serve" {
+		return runServe(args[1:], stdout, stderr)
+	}
 	fs := flag.NewFlagSet("pqcheck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
@@ -155,44 +163,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 
 	// Subnet scans mostly hit closed ports; use a shorter connect timeout there.
-	opt := probe.Options{Timeout: *timeout, Rules: r}
-	scanOpt := opt
-	if len(scans) > 0 && scanOpt.Timeout > 2*time.Second {
-		scanOpt.Timeout = 2 * time.Second
+	sweep := *timeout
+	if len(scans) > 0 && sweep > 2*time.Second {
+		sweep = 2 * time.Second
 	}
-
 	start := time.Now()
-	results := make([]probe.Result, len(targets))
-	sem := make(chan struct{}, max(1, *concurrency))
-	var wg sync.WaitGroup
-	for i, t := range targets {
-		wg.Add(1)
-		go func(i int, t target.Target) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			o := opt
-			if t.Implicit && len(scans) > 0 {
-				o = scanOpt
-			}
-			var res probe.Result
-			if t.Proto == "ssh" {
-				res = probe.SSH(ctx, t.String(), t.Addr(), o)
-			} else {
-				res = probe.TLS(ctx, t.String(), t.Addr(), t.SNI, o)
-			}
-			res.Host, res.Port = t.Host, t.Port
-			if t.Implicit && res.Status == probe.StatusError && isClosed(res.Error) {
-				res.Status = probe.StatusClosed
-			}
-			results[i] = res
-		}(i, t)
-	}
-	wg.Wait()
-
-	if !*noDNS {
-		addHostnames(ctx, results)
-	}
+	results := scan.Run(ctx, targets, scan.Options{
+		Timeout: *timeout, SweepTimeout: sweep, Concurrency: *concurrency, Rules: r, DNS: !*noDNS,
+	}, nil)
 	report.Sort(results)
 	elapsed := time.Since(start)
 
@@ -261,41 +239,6 @@ func useColor(mode string, noColor bool, w io.Writer) (bool, error) {
 	return false, fmt.Errorf("--color must be auto, always or never")
 }
 
-// addHostnames fills in reverse-DNS names for IP targets, once per IP.
-func addHostnames(ctx context.Context, rs []probe.Result) {
-	names := map[string]string{}
-	for _, r := range rs {
-		if r.Status == probe.StatusClosed {
-			continue
-		}
-		if _, err := netip.ParseAddr(r.Host); err == nil {
-			names[r.Host] = ""
-		}
-	}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 16)
-	for ip := range names {
-		wg.Add(1)
-		go func(ip string) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			lctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			defer cancel()
-			if ns, err := net.DefaultResolver.LookupAddr(lctx, ip); err == nil && len(ns) > 0 {
-				mu.Lock()
-				names[ip] = strings.TrimSuffix(ns[0], ".")
-				mu.Unlock()
-			}
-		}(ip)
-	}
-	wg.Wait()
-	for i := range rs {
-		rs[i].Hostname = names[rs[i].Host]
-	}
-}
-
 func rank(s probe.Status) int {
 	switch s {
 	case probe.StatusPQ:
@@ -309,12 +252,6 @@ func rank(s probe.Status) int {
 	}
 }
 
-func isClosed(msg string) bool {
-	return strings.Contains(msg, "refused") || strings.Contains(msg, "timed out connecting") ||
-		strings.Contains(msg, "no route to host") || strings.Contains(msg, "host is down") ||
-		strings.Contains(msg, "network is unreachable")
-}
-
 func isTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok {
@@ -322,4 +259,123 @@ func isTerminal(w io.Writer) bool {
 	}
 	st, err := f.Stat()
 	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+const serveUsage = `pqcheck serve - the pqcheck web UI
+
+Starts a small web server on this machine, prints a link with a one-time
+access code, and stops by itself after a period of inactivity. Run it with
+--rm so the container is deleted when it stops:
+
+  docker run --rm -it --network host ghcr.io/serversathome/pqcheck serve
+
+Flags:
+`
+
+func runServe(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("pqcheck serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var (
+		listen      = fs.String("listen", ":8484", "address and port to listen on")
+		idle        = fs.Duration("idle", 15*time.Minute, "shut down after this long with no activity (0 = run until stopped)")
+		token       = fs.String("token", os.Getenv("PQCHECK_TOKEN"), "fixed access code (default: a new random one each run; env PQCHECK_TOKEN)")
+		allowPublic = fs.Bool("allow-public", false, "allow sweeping public address ranges, not just private LAN ranges")
+		noOpen      = fs.Bool("no-open", false, "don't try to open a browser")
+		noDNS       = fs.Bool("no-dns", false, "don't look up hostnames for IP addresses")
+		timeout     = fs.Duration("timeout", 5*time.Second, "per-connection timeout")
+		concurrency = fs.Int("concurrency", 32, "connections to make at once")
+		rulesFile   = fs.String("rules", "", "use this rules.json instead of the built-in one")
+	)
+	fs.Usage = func() { fmt.Fprint(stderr, serveUsage); fs.PrintDefaults() }
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	r, err := rules.Load(*rulesFile)
+	if err != nil {
+		fmt.Fprintln(stderr, "pqcheck:", err)
+		return 2
+	}
+	srv, err := web.New(web.Options{
+		Token: *token, Idle: *idle, AllowPublic: *allowPublic, Version: version, Rules: r,
+		Scan: scan.Options{Timeout: *timeout, SweepTimeout: min(*timeout, 2*time.Second), Concurrency: *concurrency, Rules: r, DNS: !*noDNS},
+	})
+	if err != nil {
+		fmt.Fprintln(stderr, "pqcheck:", err)
+		return 1
+	}
+	ln, err := net.Listen("tcp", *listen)
+	if err != nil {
+		fmt.Fprintln(stderr, "pqcheck:", err)
+		return 1
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	host, _, _ := net.SplitHostPort(*listen)
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = web.PrimaryIP()
+	}
+	local := fmt.Sprintf("http://localhost:%d/?t=%s", port, srv.Token())
+
+	color, _ := useColor("auto", false, stdout)
+	b := func(s string) string {
+		if color {
+			return "\033[1m" + s + "\033[0m"
+		}
+		return s
+	}
+	acc := func(s string) string {
+		if color {
+			return "\033[1;34m" + s + "\033[0m"
+		}
+		return s
+	}
+	fmt.Fprintf(stdout, "\n  %s %s\n\n", b("pqcheck web UI"), version)
+	if host != "" {
+		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n\n", acc(fmt.Sprintf("http://%s/?t=%s", net.JoinHostPort(host, strconv.Itoa(port)), srv.Token())))
+		fmt.Fprintf(stdout, "  On this machine you can also use %s\n", local)
+	} else {
+		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n", acc(local))
+	}
+	if *idle > 0 {
+		fmt.Fprintf(stdout, "  Stops after %s with no activity, or press Ctrl+C.\n\n", *idle)
+	} else {
+		fmt.Fprintf(stdout, "  Press Ctrl+C to stop.\n\n")
+	}
+	if !*noOpen && !inContainer() {
+		openBrowser(local)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	reason, err := srv.Serve(ctx, ln)
+	if err != nil {
+		fmt.Fprintln(stderr, "pqcheck:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "\n  pqcheck stopped (%s).\n", reason)
+	return 0
+}
+
+func inContainer() bool {
+	for _, f := range []string{"/.dockerenv", "/run/.containerenv"} {
+		if _, err := os.Stat(f); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func openBrowser(url string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", url)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return // headless server: nothing to open
+		}
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
 }

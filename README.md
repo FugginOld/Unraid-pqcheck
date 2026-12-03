@@ -33,7 +33,26 @@ What to fix
 
 Quantum computers that can break RSA and elliptic-curve crypto don't exist yet, but the estimates of how big they need to be keep falling, and Google and Microsoft have set 2029 deadlines to migrate. Anyone can record your encrypted traffic today and decrypt it later ("harvest now, decrypt later"). Post-quantum key exchange (ML-KEM, NIST FIPS 203) stops that, and most modern software already supports it. pqcheck shows you which of your services don't.
 
-## Install
+## Quick start: the web UI
+
+Run this on TrueNAS or any Docker host on your network:
+
+```bash
+docker run --rm -it --network host ghcr.io/serversathome/pqcheck serve
+```
+
+It prints a link like `http://10.0.0.20:8484/?t=8f3k…`. Open it in your desktop browser, check the subnet it filled in, and press **Scan**. Results stream in as each server answers: a sortable, filterable table, a "what to fix" list you can click to see the affected services, a post-quantum score, and CSV/JSON export.
+
+It's built to be a throwaway:
+
+- **`--rm`** deletes the container as soon as it stops.
+- **It stops by itself** after 15 minutes with no activity (`--idle 30m` to change, `--idle 0` to keep it running), when you press **Shut down** on the page, or on Ctrl+C.
+- **The link contains a one-time access code**, new every run, so nobody else on your network can use it. Set a fixed one with `--token` or `PQCHECK_TOKEN` if you run it long-term.
+- **Subnet sweeps are limited to private ranges** (192.168.x, 10.x, 172.16–31.x, 100.64/10). Start it with `--allow-public` to change that. Single targets can be anything.
+
+Other `serve` flags: `--listen :8484`, `--no-dns`, `--timeout`, `--concurrency`, `--rules`. If you run the binary on your desktop instead of in Docker, it opens your browser for you (`--no-open` to skip).
+
+## Command line
 
 **Docker**
 
@@ -53,7 +72,7 @@ docker run --rm -t --network host -v ./targets.txt:/targets.txt:ro ghcr.io/serve
 go install github.com/serversathome/pqcheck@latest
 ```
 
-## Usage
+### Usage
 
 ```bash
 pqcheck truenas.lan                          # SSH on 22 and TLS on 443
@@ -122,6 +141,7 @@ WireGuard-based VPNs (Tailscale, NetBird, Pangolin's tunnel, UniFi Site Magic/Te
 
 ## Roadmap
 
+- Scan history in the web UI when run long-term
 - Local VPN detectors: WireGuard PSKs, Tailscale, NetBird, Pangolin/Newt
 - STARTTLS (SMTP, IMAP, POP3), LDAPS, PostgreSQL/MySQL TLS, RDP, QUIC/HTTP/3
 - Discover targets from Docker/Traefik/Caddy labels

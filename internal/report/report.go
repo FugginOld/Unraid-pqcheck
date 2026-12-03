@@ -284,9 +284,9 @@ func algList(as []probe.Algorithm) string {
 
 // Fix is one piece of advice and the services it applies to.
 type Fix struct {
-	Status  probe.Status
-	Advice  string
-	Targets []string
+	Status  probe.Status `json:"status"`
+	Advice  string       `json:"advice"`
+	Targets []string     `json:"targets"`
 }
 
 // Fixes groups advice so a scan with eight identical findings prints one line.
