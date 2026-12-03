@@ -397,7 +397,10 @@ func (s *Server) parse(req scanRequest) ([]target.Target, error) {
 		}
 		ts, err := target.Scan(pfx.String())
 		if err != nil {
-			return nil, err
+			if cgnat.Contains(pfx.Masked().Addr()) {
+				return nil, fmt.Errorf("%s is too big to sweep (%d addresses; the limit is %d). NetBird and Tailscale scatter peers across their whole range, so paste your peers' IPs into Extra targets instead. On a peer, run: netbird status -d | grep \"NetBird IP\"  or  tailscale status", pfx, 1<<(pfx.Addr().BitLen()-pfx.Bits()), target.MaxScanHosts)
+			}
+			return nil, fmt.Errorf("%s is too big to sweep (%d addresses; the limit is %d, a /20). Sweep a smaller range, or list the hosts in Extra targets", pfx, 1<<(pfx.Addr().BitLen()-pfx.Bits()), target.MaxScanHosts)
 		}
 		out = append(out, ts...)
 	}

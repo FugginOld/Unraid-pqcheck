@@ -249,6 +249,7 @@ let sortKey = "host", sortDir = 1;
 let openKey = null;
 let controller = null;
 let meta = {};
+let scanDone = false;      // a scan has completed (so "nothing found" is a real answer)
 
 function key(r) { return r.target; }
 function shortTarget(r) { return (r.host.includes(":") ? `[${r.host}]` : r.host) + ":" + r.port; }
@@ -354,7 +355,7 @@ function renderCounts() {
   if (!checked && !controller) {
     $("score").innerHTML = `<span style="color:var(--dim)">–</span><small>post-quantum</small>`;
     $("barfill").style.width = "0"; $("bar").classList.remove("has");
-    $("counts").innerHTML = results.length ? `<span>${icon("ERROR")}${c["ERROR"]} ${c["ERROR"] > 1 ? "Errors" : "Error"}</span><span class="muted">nothing could be checked yet</span>` : `<span class="muted">No services found</span>`;
+    $("counts").innerHTML = results.length ? `<span>${icon("ERROR")}${c["ERROR"]} ${c["ERROR"] > 1 ? "Errors" : "Error"}</span><span class="muted">nothing could be checked yet</span>` : `<span class="muted">${scanDone ? "No services found" : "No results yet"}</span>`;
   }
   if (checked) {
     const pct = Math.floor(pq * 100 / checked);
@@ -370,7 +371,7 @@ function renderFixes() {
   const order = { "CLASSICAL":0, "PQ-DRAFT":1, "UNKNOWN":2, "PQ-NONSTD":3, "ERROR":4 };
   const fx = [...fixes].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
   if (!fx.length) {
-    $("fixes").innerHTML = `<div class="muted" style="font-size:13px">${results.length ? "Nothing to fix. Everything found is post-quantum." : "No services found."}</div>`;
+    $("fixes").innerHTML = `<div class="muted" style="font-size:13px">${results.length ? "Nothing to fix. Everything found is post-quantum." : (scanDone ? "No services found." : "Suggestions appear when the scan finishes. Click one to see the services it applies to.")}</div>`;
   } else {
     $("fixes").innerHTML = fx.map((f, i) => `<div class="fix${fixSel && fixSel.advice === f.advice ? " on" : ""}" data-i="${i}">${icon(f.status)}<div><div class="t">${esc(f.advice)}</div><div class="c">${f.targets.length} service${f.targets.length > 1 ? "s" : ""}</div></div></div>`).join("");
     $("fixes").querySelectorAll(".fix").forEach(el => el.onclick = () => {
@@ -415,7 +416,7 @@ $("rows").addEventListener("click", (e) => {
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("err").textContent = "";
-  results = []; fixes = []; notes = []; fixSel = null; openKey = null;
+  results = []; fixes = []; notes = []; fixSel = null; openKey = null; scanDone = false;
   showFixFilter(); renderFixes(); render();
   $("score").innerHTML = `<span style="color:var(--dim)">–</span><small>post-quantum</small>`; $("barfill").style.width = "0"; $("bar").classList.remove("has");
   $("counts").innerHTML = `<span class="muted">Scanning…</span>`;
@@ -424,6 +425,7 @@ $("form").addEventListener("submit", async (e) => {
   setProgress(0, 1, "Starting…");
   controller = new AbortController();
   const started = performance.now();
+  let failed = false;
   try {
     const resp = await fetch("/api/scan", { method: "POST", headers: H, signal: controller.signal,
       body: JSON.stringify({ subnets: $("subnets").value, targets: $("targets").value }) });
@@ -445,13 +447,22 @@ $("form").addEventListener("submit", async (e) => {
       }
     }
   } catch (err) {
-    if (err.name !== "AbortError") $("err").textContent = err.message.includes("Failed to fetch") ? "Lost the connection to pqcheck. Is it still running?" : err.message;
+    failed = err.name !== "AbortError";
+    if (failed) $("err").textContent = err.message.includes("Failed to fetch") ? "Lost the connection to pqcheck. Is it still running?" : err.message;
     else setProgress(1, 1, `Stopped after ${((performance.now() - started) / 1000).toFixed(1)} s. Showing what finished.`);
   } finally {
     $("go").disabled = false; $("cancel").style.display = "none";
     $("csv").disabled = $("json").disabled = !results.length;
     controller = null;
-    renderFixes(); render();
+    if (failed && !results.length) {
+      // Nothing was scanned: put the page back the way it was before Scan.
+      $("progress").style.display = "none"; $("progtext").style.display = "none";
+      $("counts").innerHTML = `<span class="muted">No results yet</span>`;
+      $("fixes").innerHTML = `<div class="muted" style="font-size:13px">Suggestions appear when the scan finishes. Click one to see the services it applies to.</div>`;
+      render();
+    } else {
+      renderFixes(); render();
+    }
   }
 });
 $("cancel").onclick = () => controller && controller.abort();
@@ -512,7 +523,7 @@ function handle(ev) {
     setProgress(ev.done, ev.total, `Checked ${ev.done} of ${ev.total}… found ${results.length} service${results.length > 1 ? "s" : ""}`);
     render(key(ev.result));
   } else if (ev.type === "done") {
-    fixes = ev.fixes || []; notes = ev.notes || [];
+    fixes = ev.fixes || []; notes = ev.notes || []; scanDone = true;
     setProgress(1, 1, `Done in ${(ev.elapsed_ms / 1000).toFixed(1)} s · found ${results.length} service${results.length === 1 ? "" : "s"} across ${ev.total} checks`);
     renderFixes();
   }
