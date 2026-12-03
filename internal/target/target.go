@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -19,6 +20,9 @@ type Target struct {
 	Host  string
 	Port  int
 	SNI   string
+	// Name is a device name taken from pasted mesh-VPN output, shown when
+	// reverse DNS has nothing better.
+	Name string
 	// Implicit is true when the user didn't name this exact service (a bare
 	// host or a subnet scan). Closed ports on implicit targets are not errors.
 	Implicit bool
@@ -47,6 +51,9 @@ func Parse(spec string) ([]Target, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
 		return nil, nil
+	}
+	if strings.ContainsAny(spec, " \t") {
+		return nil, fmt.Errorf("bad target %q: not a host, address or URL", spec)
 	}
 	if strings.Contains(spec, "://") {
 		u, err := url.Parse(spec)
@@ -98,24 +105,110 @@ func Parse(spec string) ([]Target, error) {
 	}, nil
 }
 
-// ParseFile reads one target per line; blank lines and # comments are skipped.
+// ParseFile reads one target per line; blank lines and # comments are
+// skipped. It also accepts the raw output of `tailscale status` and
+// `netbird status -d`: lines that aren't targets are searched for mesh-VPN
+// addresses (100.64.0.0/10 and Tailscale's fd7a:115c:a1e0::/48), which are
+// added as hosts with their device names. Other addresses in that output,
+// such as relays and public endpoints, are ignored.
 func ParseFile(r io.Reader) ([]Target, error) {
 	var out []Target
+	var firstErr error
+	meshFound := 0
+	pendingName := "" // NetBird prints a peer's name on a line before its IP
 	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	line := 0
 	for sc.Scan() {
 		line++
-		s := sc.Text()
+		raw := sc.Text()
+		s := raw
 		if i := strings.Index(s, "#"); i >= 0 {
 			s = s[:i]
 		}
 		ts, err := Parse(s)
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", line, err)
+		if err == nil {
+			out = append(out, ts...)
+			continue
 		}
-		out = append(out, ts...)
+		trimmed := strings.TrimSpace(raw)
+		if m := netbirdHeader.FindStringSubmatch(trimmed); m != nil {
+			pendingName = m[1]
+			continue
+		}
+		if strings.HasPrefix(trimmed, "FQDN:") {
+			pendingName = strings.TrimSpace(strings.TrimPrefix(trimmed, "FQDN:"))
+			continue
+		}
+		addrs := MeshAddrs(raw)
+		if len(addrs) == 0 {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("line %d: %w", line, err)
+			}
+			continue
+		}
+		name := ""
+		if f := strings.Fields(trimmed); len(f) >= 2 && f[0] == addrs[0].String() {
+			name = f[1] // tailscale status: "100.x.y.z  name  user  os  status"
+		} else if strings.Contains(trimmed, "NetBird IP") {
+			name = pendingName
+		}
+		pendingName = ""
+		for _, a := range addrs {
+			h := a.String()
+			n := shortName(name)
+			out = append(out,
+				Target{Proto: "ssh", Host: h, Port: 22, Implicit: true, Name: n},
+				Target{Proto: "tls", Host: h, Port: 443, Implicit: true, Name: n},
+			)
+			meshFound++
+		}
 	}
-	return out, sc.Err()
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	// Unrecognized lines are an error for a plain target list, but expected
+	// noise when someone pasted mesh-VPN status output.
+	if firstErr != nil && meshFound == 0 {
+		return nil, firstErr
+	}
+	return out, nil
+}
+
+var (
+	meshV4        = netip.MustParsePrefix("100.64.0.0/10")
+	meshV6        = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+	ipv4Re        = regexp.MustCompile(`(?:^|[^\d.])((?:\d{1,3}\.){3}\d{1,3})(?:[^\d.]|$)`)
+	ipv6Re        = regexp.MustCompile(`(?i)fd7a:115c:a1e0:[0-9a-f:]*[0-9a-f]`)
+	netbirdHeader = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9.-]+):$`)
+)
+
+// MeshAddrs returns the Tailscale/NetBird addresses found in a line of text.
+func MeshAddrs(line string) []netip.Addr {
+	var out []netip.Addr
+	seen := map[netip.Addr]bool{}
+	for _, m := range ipv4Re.FindAllStringSubmatch(line, -1) {
+		if a, err := netip.ParseAddr(m[1]); err == nil && meshV4.Contains(a) && !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	for _, m := range ipv6Re.FindAllString(line, -1) {
+		if a, err := netip.ParseAddr(m); err == nil && meshV6.Contains(a) && !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// shortName turns "nas.netbird.cloud" or "nas.tail1234.ts.net" into "nas".
+func shortName(n string) string {
+	n = strings.TrimSuffix(n, ".")
+	if i := strings.Index(n, "."); i > 0 {
+		return n[:i]
+	}
+	return n
 }
 
 // MaxScanHosts caps subnet scans so a typo can't scan a /8.

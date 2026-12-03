@@ -39,6 +39,8 @@ main { padding:24px 28px 60px; max-width:1680px; margin:0 auto; }
 .field input { font-family:var(--mono); font-size:14px; }
 .field input:focus, .field textarea:focus { border-color:var(--accent); }
 .hint { color:var(--dim); font-size:12px; margin-top:6px; }
+.hint b { color:var(--muted); font-weight:600; }
+.hint code { font-family:var(--mono); font-size:11.5px; color:var(--muted); background:#141414; border:1px solid var(--border); border-radius:5px; padding:1px 5px; }
 .scanbtn { display:flex; flex-direction:column; gap:8px; padding-top:22px; }
 .scanbtn .btn.primary { padding:12px 26px; font-size:16px; }
 .err { color:var(--no); font-size:13px; margin-top:10px; }
@@ -149,6 +151,7 @@ tr.more td { background:#1b1b1b; padding:14px 18px 18px 54px; }
     <div class="field">
       <label for="targets">Extra targets <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional, one per line)</span></label>
       <textarea id="targets" spellcheck="false" placeholder="https://proxmox.lan:8006&#10;ssh://nas.lan:2222&#10;https://10.0.0.5?sni=truenas.lan"></textarea>
+      <div class="hint">Using <b>Tailscale</b> or <b>NetBird</b>? Paste the output of <code>tailscale status</code> or <code>netbird status -d</code> here and pqcheck checks every device on your mesh.</div>
     </div>
     <div class="scanbtn">
       <button class="btn primary" id="go" type="submit">Scan</button>

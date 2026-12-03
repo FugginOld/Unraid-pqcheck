@@ -62,3 +62,74 @@ func TestScan(t *testing.T) {
 		t.Fatal("expected /8 to be refused")
 	}
 }
+
+const tailscaleOut = `100.101.102.103  laptop        evan@        linux   -
+100.88.1.20      nas           evan@        linux   active; direct 192.168.1.5:41641, tx 1234 rx 5678
+100.70.9.9       phone         evan@        iOS     offline
+# Health check:
+#     - some warning
+`
+
+const netbirdOut = `Peers detail:
+ vps-1.netbird.cloud:
+  NetBird IP: 100.84.201.160
+  Public key: abc123=
+  Status: Connected
+  -- detail --
+  Connection type: P2P
+  ICE candidate endpoints (Local/Remote): 192.168.1.10:51820/203.0.113.5:51820
+  Relay server address: rels://relay.netbird.io:443
+ nas.netbird.cloud:
+  NetBird IP: 100.84.10.20
+  Status: Idle
+
+OS: linux/amd64
+Management: Connected to https://api.netbird.io:443
+Relays:
+  [stun:stun.netbird.io:3478] is Available
+FQDN: truenas.netbird.cloud
+NetBird IP: 100.84.10.5/16
+Interface type: Kernel
+Peers count: 1/2 Connected
+`
+
+func TestParseMeshOutput(t *testing.T) {
+	for name, tc := range map[string]struct {
+		in    string
+		hosts map[string]string // ip -> name
+	}{
+		"tailscale": {tailscaleOut, map[string]string{"100.101.102.103": "laptop", "100.88.1.20": "nas", "100.70.9.9": "phone"}},
+		"netbird":   {netbirdOut, map[string]string{"100.84.201.160": "vps-1", "100.84.10.20": "nas", "100.84.10.5": "truenas"}},
+	} {
+		ts, err := ParseFile(strings.NewReader(tc.in))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := map[string]string{}
+		for _, x := range ts {
+			got[x.Host] = x.Name
+			if x.Host == "192.168.1.5" || x.Host == "203.0.113.5" || x.Host == "192.168.1.10" {
+				t.Fatalf("%s: picked up a non-mesh address %s", name, x.Host)
+			}
+		}
+		for _, x := range ts {
+			if strings.ContainsAny(x.Host, " \t") {
+				t.Fatalf("%s: a whole status line was taken as a host: %q", name, x.Host)
+			}
+		}
+		if len(got) != len(tc.hosts) {
+			t.Fatalf("%s: got %v", name, got)
+		}
+		for ip, n := range tc.hosts {
+			if got[ip] != n {
+				t.Fatalf("%s: %s named %q, want %q (all: %v)", name, ip, got[ip], n, got)
+			}
+		}
+	}
+}
+
+func TestParseFileStillStrict(t *testing.T) {
+	if _, err := ParseFile(strings.NewReader("ssh://ok.lan\nthis is not a target\n")); err == nil {
+		t.Fatal("a typo in a plain target list should still be an error")
+	}
+}

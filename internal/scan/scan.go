@@ -66,7 +66,9 @@ func Run(ctx context.Context, targets []target.Target, opt Options, onResult fun
 			if t.Implicit && res.Status == probe.StatusError && IsClosed(res.Error) {
 				res.Status = probe.StatusClosed
 			}
-			if opt.DNS && res.Status != probe.StatusClosed {
+			if t.Name != "" {
+				res.Hostname = t.Name // the name the mesh VPN gave this device
+			} else if opt.DNS && res.Status != probe.StatusClosed {
 				res.Hostname = names.lookup(ctx, t.Host)
 			}
 			mu.Lock()
