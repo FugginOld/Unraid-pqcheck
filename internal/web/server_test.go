@@ -53,6 +53,31 @@ func TestAccessCode(t *testing.T) {
 	}
 }
 
+func TestCodeForm(t *testing.T) {
+	s, ts, c := newTest(t)
+	if len(s.Token()) != 11 || s.Token()[5] != '-' {
+		t.Fatalf("code format: %q", s.Token())
+	}
+	form := func(code string) *http.Response {
+		resp, err := c.PostForm(ts.URL+"/login", map[string][]string{"code": {code}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	if resp := form("WRONG-CODE1"); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("wrong code: got %d", resp.StatusCode)
+	}
+	// typed in lower case, without the dash
+	typed := strings.ToLower(strings.ReplaceAll(s.Token(), "-", ""))
+	if resp := form(typed); resp.StatusCode != http.StatusOK || resp.Request.URL.Path != "/" {
+		t.Fatalf("right code: got %d %s", resp.StatusCode, resp.Request.URL)
+	}
+	if resp, _ := c.Get(ts.URL + "/api/info"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("signed in via form: api got %d", resp.StatusCode)
+	}
+}
+
 func signIn(t *testing.T, s *Server, ts *httptest.Server, c *http.Client) {
 	t.Helper()
 	if _, err := c.Get(ts.URL + "/?t=" + s.Token()); err != nil {

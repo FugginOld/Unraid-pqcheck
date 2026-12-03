@@ -334,9 +334,12 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "\n  %s %s\n\n", b("pqcheck web UI"), version)
 	if host != "" {
 		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n\n", link(fmt.Sprintf("http://%s/?t=%s", net.JoinHostPort(host, strconv.Itoa(port)), srv.Token())))
-		fmt.Fprintf(stdout, "  On this machine you can also use %s\n", link(local))
+		fmt.Fprintf(stdout, "  On this machine you can also use %s\n\n", link(local))
+		fmt.Fprintf(stdout, "  Access code: %s\n", b(srv.Token()))
+		fmt.Fprintf(stdout, "  If the link opens without the code, go to http://%s and type it in.\n", net.JoinHostPort(host, strconv.Itoa(port)))
 	} else {
-		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n", link(local))
+		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n\n", link(local))
+		fmt.Fprintf(stdout, "  Access code: %s\n", b(srv.Token()))
 	}
 	if *idle > 0 {
 		fmt.Fprintf(stdout, "  Stops after %s with no activity, or press Ctrl+C.\n\n", *idle)

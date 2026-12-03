@@ -8,9 +8,9 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -49,6 +49,7 @@ type Server struct {
 	token    string
 	last     atomic.Int64 // unix nanos of last request
 	scanning atomic.Bool
+	failures atomic.Int64
 	quit     chan string
 	quitOnce sync.Once
 }
@@ -57,11 +58,10 @@ type Server struct {
 func New(opt Options) (*Server, error) {
 	tok := opt.Token
 	if tok == "" {
-		b := make([]byte, 12)
-		if _, err := rand.Read(b); err != nil {
+		var err error
+		if tok, err = newCode(); err != nil {
 			return nil, err
 		}
-		tok = hex.EncodeToString(b)
 	}
 	s := &Server{opt: opt, token: tok, quit: make(chan string, 1)}
 	s.touch()
@@ -70,6 +70,33 @@ func New(opt Options) (*Server, error) {
 
 // Token is the access token for this run.
 func (s *Server) Token() string { return s.token }
+
+// codeAlphabet leaves out look-alikes (0/O, 1/I/L, U/V) so a code read off a
+// screen can be typed back without mistakes.
+const codeAlphabet = "ABCDEFGHJKMNPQRSTWXYZ23456789"
+
+// newCode makes a 10-character access code shown as XXXXX-XXXXX (about 48
+// bits), short enough to type by hand when a terminal mangles the link.
+func newCode() (string, error) {
+	b := make([]byte, 10)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	out := make([]byte, 0, 11)
+	for i, v := range b {
+		if i == 5 {
+			out = append(out, '-')
+		}
+		out = append(out, codeAlphabet[int(v)%len(codeAlphabet)])
+	}
+	return string(out), nil
+}
+
+// normalize makes codes compare the way people type them: any case, with or
+// without the dash or spaces.
+func normalize(code string) string {
+	return strings.ToUpper(strings.NewReplacer("-", "", " ", "", "\t", "").Replace(strings.TrimSpace(code)))
+}
 
 func (s *Server) touch() { s.last.Store(time.Now().UnixNano()) }
 
@@ -119,6 +146,7 @@ loop:
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.page)
+	mux.HandleFunc("POST /login", s.login)
 	mux.HandleFunc("GET /api/info", s.auth(s.info))
 	mux.HandleFunc("POST /api/scan", s.auth(s.scan))
 	mux.HandleFunc("POST /api/quit", s.auth(s.quitHandler))
@@ -133,7 +161,39 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) validToken(v string) bool {
-	return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(s.token)) == 1
+	v = normalize(v)
+	return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(normalize(s.token))) == 1
+}
+
+// checkCode validates a typed or linked code, slowing down repeated misses
+// so the code can't be guessed by brute force.
+func (s *Server) checkCode(v string) bool {
+	if s.validToken(v) {
+		return true
+	}
+	n := s.failures.Add(1)
+	if n > 5 {
+		time.Sleep(min(time.Duration(n-5)*250*time.Millisecond, 5*time.Second))
+	}
+	return false
+}
+
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: normalize(s.token), Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// login handles the access-code form on the sign-in page.
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		loginPage(w, "")
+		return
+	}
+	if !s.checkCode(r.PostForm.Get("code")) {
+		loginPage(w, "That code doesn't match. Check the code printed in your terminal.")
+		return
+	}
+	s.signIn(w, r)
 }
 
 func (s *Server) authed(r *http.Request) bool {
@@ -143,17 +203,16 @@ func (s *Server) authed(r *http.Request) bool {
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if t := r.URL.Query().Get("t"); t != "" {
-		if !s.validToken(t) {
-			denied(w)
+		if !s.checkCode(t) {
+			loginPage(w, "That link's code doesn't match this session. Enter the code printed in your terminal.")
 			return
 		}
-		// Swap the token in the URL for a cookie so it doesn't sit in history.
-		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		// Swap the code in the URL for a cookie so it doesn't sit in history.
+		s.signIn(w, r)
 		return
 	}
 	if !s.authed(r) {
-		denied(w)
+		loginPage(w, "")
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -161,11 +220,27 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(indexHTML)
 }
 
-func denied(w http.ResponseWriter) {
+func loginPage(w http.ResponseWriter, msg string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 	w.WriteHeader(http.StatusUnauthorized)
-	io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>pqcheck</title><body style="background:#161616;color:#ddd;font-family:system-ui;padding:60px">
-<h2>Open the link from your terminal</h2><p>pqcheck prints a link with a one-time access code when it starts. Use that link to open this page.</p></body>`)
+	errHTML := ""
+	if msg != "" {
+		errHTML = `<p class="err">` + html.EscapeString(msg) + `</p>`
+	}
+	io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pqcheck</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#161616;color:#fff;font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.box{background:#1f1f1f;border:1px solid #353535;border-radius:18px;padding:34px 36px;width:420px}
+h1{margin:0 0 6px;font-size:22px}p{margin:0 0 18px;color:#9b9b9b}
+input{width:100%;box-sizing:border-box;background:#141414;border:1px solid #474747;border-radius:10px;padding:12px 14px;color:#fff;font:600 20px ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;outline:none}
+input:focus{border-color:#5b9dff}
+button{margin-top:14px;width:100%;background:#5b9dff;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:16px;font-family:inherit;color:#0b1220;cursor:pointer}
+.err{color:#e5644d;margin:12px 0 0}
+</style></head><body><form class="box" method="post" action="/login">
+<h1>pqcheck</h1><p>Enter the access code printed in your terminal when pqcheck started.</p>
+<input name="code" placeholder="XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus>`+errHTML+`
+<button type="submit">Open pqcheck</button></form></body></html>`)
 }
 
 // auth requires the session cookie, plus a custom header on POSTs so other

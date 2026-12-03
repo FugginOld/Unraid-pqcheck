@@ -41,13 +41,13 @@ Run this on TrueNAS or any Docker host on your network:
 docker run --rm -it --network host ghcr.io/serversathome/pqcheck serve
 ```
 
-It prints a link like `http://10.0.0.20:8484/?t=8f3k…`. Open it in your desktop browser, check the subnet it filled in, and press **Scan**. Results stream in as each server answers: a sortable, filterable table, a "what to fix" list you can click to see the affected services, a post-quantum score, and CSV/JSON export.
+It prints a link like `http://10.0.0.20:8484/?t=K7QF2-9XMBR` and the access code on its own. Open the link in your desktop browser (if your terminal drops the part after the port, as the TrueNAS web shell does, open `http://10.0.0.20:8484` and type the code), check the subnet it filled in, and press **Scan**. Results stream in as each server answers: a sortable, filterable table, a "what to fix" list you can click to see the affected services, a post-quantum score, and CSV/JSON export.
 
 It's built to be a throwaway:
 
 - **`--rm`** deletes the container as soon as it stops.
 - **It stops by itself** after 15 minutes with no activity (`--idle 30m` to change, `--idle 0` to keep it running), when you press **Shut down** on the page, or on Ctrl+C.
-- **The link contains a one-time access code**, new every run, so nobody else on your network can use it. Set a fixed one with `--token` or `PQCHECK_TOKEN` if you run it long-term.
+- **Each run has a new access code**, so nobody else on your network can use it. Wrong guesses are slowed down. Set a fixed one with `--token` or `PQCHECK_TOKEN` if you run it long-term.
 - **Subnet sweeps are limited to private ranges** (192.168.x, 10.x, 172.16–31.x, 100.64/10). Start it with `--allow-public` to change that. Single targets can be anything.
 
 **Reverse proxies (Nginx Proxy Manager, Traefik, Caddy):** a proxy only answers for the hostnames it serves, so a bare IP shows "server requires a hostname". Type one of its hostnames into the **Try** box on that row, or add `https://app.example.com` (or `https://10.0.0.5?sni=app.example.com`) to Extra targets. One hostname usually speaks for every site on that proxy, since they share the same TLS settings.
