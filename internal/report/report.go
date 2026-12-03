@@ -222,8 +222,8 @@ func grouped(w io.Writer, s style, rs []probe.Result, opt Options) {
 				fmt.Fprintln(w)
 			}
 			head := s.c(bold, r.Host)
-			if r.Hostname != "" && r.Hostname != r.Host {
-				head += "  " + s.c(dim, r.Hostname)
+			if name := displayName(r.Hostname); name != "" && name != r.Host {
+				head += "  " + s.c(dim, name)
 			}
 			fmt.Fprintln(w, head)
 		}
@@ -234,6 +234,17 @@ func grouped(w io.Writer, s style, rs []probe.Result, opt Options) {
 		}
 	}
 	fmt.Fprintln(w)
+}
+
+// displayName drops suffixes that carry no information, such as the
+// ".localdomain" many routers append to every DHCP name. JSON keeps the full name.
+func displayName(name string) string {
+	for _, suffix := range []string{".localdomain", ".localhost"} {
+		if strings.HasSuffix(strings.ToLower(name), suffix) && len(name) > len(suffix) {
+			return name[:len(name)-len(suffix)]
+		}
+	}
+	return name
 }
 
 func flat(w io.Writer, s style, rs []probe.Result, opt Options) {

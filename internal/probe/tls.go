@@ -59,10 +59,12 @@ func TLS(ctx context.Context, target, addr, sni string, opt Options) Result {
 		}
 	}
 	first, err := sendHello(ctx, addr, sni, clientIDs, opt.Timeout)
+	var tried []string
 	if errors.Is(err, errSNI) && sni == "" {
 		// The server won't talk without a hostname (common for TrueNAS, and
 		// for proxies set to reject unknown names). Try the IP's reverse DNS.
-		for _, name := range reverseNames(ctx, addr) {
+		tried = reverseNames(ctx, addr)
+		for _, name := range tried {
 			if f, e := sendHello(ctx, addr, name, clientIDs, opt.Timeout); e == nil {
 				first, err, sni = f, nil, name
 				res.Note = "server requires a hostname; used " + name + " from reverse DNS"
@@ -73,9 +75,12 @@ func TLS(ctx context.Context, target, addr, sni string, opt Options) Result {
 	if err != nil {
 		res.Status, res.Error = StatusError, err.Error()
 		if errors.Is(err, errSNI) {
-			if sni == "" {
-				res.Error = "server requires a hostname: use https://<hostname> or add ?sni=<hostname>"
-			} else {
+			switch {
+			case sni == "" && len(tried) == 0:
+				res.Error = "server requires a hostname and this IP has no reverse DNS: add ?sni=<hostname> or a DNS record"
+			case sni == "":
+				res.Error = "server requires a hostname and rejected " + strings.Join(tried, ", ") + " (from reverse DNS): add ?sni=<hostname>"
+			default:
 				res.Error = "server does not serve the hostname " + sni
 			}
 		}

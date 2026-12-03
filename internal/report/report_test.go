@@ -49,3 +49,13 @@ func TestNoColorHasNoEscapes(t *testing.T) {
 		t.Fatal("missing symbol")
 	}
 }
+
+func TestDisplayName(t *testing.T) {
+	for in, want := range map[string]string{
+		"U7-Lite.localdomain": "U7-Lite", "pbs.LocalDomain": "pbs", "nas.lan": "nas.lan", "localdomain": "localdomain", "": "",
+	} {
+		if got := displayName(in); got != want {
+			t.Fatalf("%q: got %q want %q", in, got, want)
+		}
+	}
+}
