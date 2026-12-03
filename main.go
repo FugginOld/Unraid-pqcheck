@@ -9,9 +9,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/netip"
 	"os"
 	"os/signal"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -62,7 +63,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		files       multiFlag
 		scans       multiFlag
 		jsonOut     = fs.Bool("json", false, "write JSON instead of a table")
-		noColor     = fs.Bool("no-color", false, "disable colors")
+		colorMode   = fs.String("color", "auto", "colors: auto, always, never (use always with docker run without -t)")
+		noColor     = fs.Bool("no-color", false, "same as --color never")
+		flatOut     = fs.Bool("flat", false, "one row per service instead of grouping by host")
+		noDNS       = fs.Bool("no-dns", false, "don't look up hostnames for IP addresses")
 		verbose     = fs.Bool("v", false, "show every algorithm each server offers")
 		timeout     = fs.Duration("timeout", 5*time.Second, "per-connection timeout")
 		concurrency = fs.Int("concurrency", 16, "targets to check at once")
@@ -145,6 +149,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		scanOpt.Timeout = 2 * time.Second
 	}
 
+	start := time.Now()
 	results := make([]probe.Result, len(targets))
 	sem := make(chan struct{}, max(1, *concurrency))
 	var wg sync.WaitGroup
@@ -164,6 +169,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			} else {
 				res = probe.TLS(ctx, t.String(), t.Addr(), t.SNI, o)
 			}
+			res.Host, res.Port = t.Host, t.Port
 			if t.Implicit && res.Status == probe.StatusError && isClosed(res.Error) {
 				res.Status = probe.StatusClosed
 			}
@@ -171,6 +177,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}(i, t)
 	}
 	wg.Wait()
+
+	if !*noDNS {
+		addHostnames(ctx, results)
+	}
+	report.Sort(results)
+	elapsed := time.Since(start)
 
 	// Closed ports from bare hosts / scans aren't findings; drop them from the
 	// table (they stay in JSON). Keep them if that's all we found.
@@ -186,9 +198,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 			shown = open
 		}
 	}
-	if len(scans) > 0 {
-		sort.SliceStable(shown, func(a, b int) bool { return shown[a].Address < shown[b].Address })
-	}
 
 	if *jsonOut {
 		if err := report.JSON(stdout, shown, version, r.Version); err != nil {
@@ -200,8 +209,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "No SSH or TLS services found.")
 			return 0
 		}
-		color := !*noColor && os.Getenv("NO_COLOR") == "" && isTerminal(stdout)
-		report.Table(stdout, shown, report.TableOptions{Color: color, Verbose: *verbose})
+		color, err := useColor(*colorMode, *noColor, stdout)
+		if err != nil {
+			fmt.Fprintln(stderr, "pqcheck:", err)
+			return 2
+		}
+		report.Human(stdout, shown, report.Options{Color: color, Verbose: *verbose, Flat: *flatOut, Version: version, Elapsed: elapsed})
 	}
 
 	for _, res := range results {
@@ -213,6 +226,62 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return 0
+}
+
+func useColor(mode string, noColor bool, w io.Writer) (bool, error) {
+	if noColor {
+		mode = "never"
+	}
+	switch mode {
+	case "always":
+		return true, nil
+	case "never":
+		return false, nil
+	case "auto":
+		if os.Getenv("NO_COLOR") != "" {
+			return false, nil
+		}
+		if os.Getenv("FORCE_COLOR") != "" || os.Getenv("CLICOLOR_FORCE") == "1" {
+			return true, nil
+		}
+		return isTerminal(w), nil
+	}
+	return false, fmt.Errorf("--color must be auto, always or never")
+}
+
+// addHostnames fills in reverse-DNS names for IP targets, once per IP.
+func addHostnames(ctx context.Context, rs []probe.Result) {
+	names := map[string]string{}
+	for _, r := range rs {
+		if r.Status == probe.StatusClosed {
+			continue
+		}
+		if _, err := netip.ParseAddr(r.Host); err == nil {
+			names[r.Host] = ""
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 16)
+	for ip := range names {
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			lctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			if ns, err := net.DefaultResolver.LookupAddr(lctx, ip); err == nil && len(ns) > 0 {
+				mu.Lock()
+				names[ip] = strings.TrimSuffix(ns[0], ".")
+				mu.Unlock()
+			}
+		}(ip)
+	}
+	wg.Wait()
+	for i := range rs {
+		rs[i].Hostname = names[rs[i].Host]
+	}
 }
 
 func rank(s probe.Status) int {

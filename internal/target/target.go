@@ -54,6 +54,9 @@ func Parse(spec string) ([]Target, error) {
 			return nil, fmt.Errorf("bad target %q: %w", spec, err)
 		}
 		proto, ok := schemeProto[strings.ToLower(u.Scheme)]
+		if strings.EqualFold(u.Scheme, "http") {
+			return nil, fmt.Errorf("%s is plain http, which isn't encrypted, so there's no key exchange to check; if the service also serves TLS, use https://", spec)
+		}
 		if !ok {
 			return nil, fmt.Errorf("bad target %q: unsupported scheme %q (use ssh://, https:// or tls://)", spec, u.Scheme)
 		}

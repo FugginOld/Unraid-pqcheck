@@ -48,6 +48,9 @@ type Result struct {
 	Target      string      `json:"target"`
 	Protocol    string      `json:"protocol"`
 	Address     string      `json:"address"`
+	Host        string      `json:"host"`
+	Port        int         `json:"port"`
+	Hostname    string      `json:"hostname,omitempty"` // reverse DNS, for IP targets
 	Status      Status      `json:"status"`
 	Negotiated  *Algorithm  `json:"negotiated,omitempty"`
 	Offered     []Algorithm `json:"offered,omitempty"`
