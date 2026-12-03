@@ -1,0 +1,112 @@
+# pqcheck
+
+**Is your homelab post-quantum yet?** `pqcheck` checks your SSH servers and TLS services (web UIs, reverse proxies, self-hosted apps) and tells you whether they use post-quantum key exchange.
+
+```
+TARGET                          RESULT         KEY EXCHANGE            DETAILS
+ssh://proxmox.lan:22            PQ             mlkem768x25519-sha256   OpenSSH_10.0p2 Debian-7+deb13u4
+ssh://truenas.lan:22            PQ (non-NIST)  sntrup761x25519-sha512  OpenSSH_9.2p1 Debian-2+deb12u5
+tls://jellyfin.example.com:443  PQ             X25519MLKEM768          TLS 1.3 · cert ECDSA-SHA256
+tls://truenas.lan:443           CLASSICAL      x25519                  TLS 1.3 · cert SHA256-RSA
+
+• ssh://truenas.lan:22: post-quantum via sntrup761 (fine for harvest-now-decrypt-later). NIST ML-KEM needs OpenSSH 9.9+.
+• tls://truenas.lan:443: no ML-KEM. The server or proxy needs OpenSSL 3.5+, BoringSSL/AWS-LC, or Go 1.24+ (recent Caddy/Traefik).
+```
+
+- **Needs no credentials and changes nothing.** It reads what each server offers before any login.
+- **Doesn't depend on your OpenSSL.** Most homelab hosts ship an OpenSSL too old to even *test* for ML-KEM. pqcheck builds its own handshakes, so it works from any machine.
+- **One static binary** for Linux, macOS, Windows and FreeBSD (amd64, arm64, armv7), plus a ~7 MB container.
+
+## Why this matters
+
+Quantum computers that can break RSA and elliptic-curve crypto don't exist yet, but the estimates of how big they need to be keep falling, and Google and Microsoft have set 2029 deadlines to migrate. Anyone can record your encrypted traffic today and decrypt it later ("harvest now, decrypt later"). Post-quantum key exchange (ML-KEM, NIST FIPS 203) stops that, and most modern software already supports it. pqcheck shows you which of your services don't.
+
+## Install
+
+**Docker**
+
+```bash
+docker run --rm --network host ghcr.io/serversathome/pqcheck truenas.lan
+docker run --rm --network host -v ./targets.txt:/targets.txt:ro ghcr.io/serversathome/pqcheck -f /targets.txt
+```
+
+`--network host` lets the container resolve your LAN hostnames and reach local services exactly like the host does.
+
+**Binary**: download from [Releases](https://github.com/serversathome/pqcheck/releases), or build it:
+
+```bash
+go install github.com/serversathome/pqcheck@latest
+```
+
+## Usage
+
+```bash
+pqcheck truenas.lan                          # SSH on 22 and TLS on 443
+pqcheck ssh://10.0.0.5:2222 https://unifi.lan
+pqcheck -f targets.txt                       # one target per line, see targets.example.txt
+pqcheck --scan 192.168.1.0/24                # find every SSH/TLS service on a subnet
+pqcheck -v -f targets.txt                    # also list every algorithm each server accepts
+pqcheck -f targets.txt --json > report.json  # machine-readable
+```
+
+| Target form | Meaning |
+|---|---|
+| `ssh://host[:port]` | SSH server |
+| `https://host[:port]` (or `tls://`) | TLS service. Add `?sni=name` to send a different hostname, e.g. `https://10.0.0.9?sni=app.example.com` |
+| `host:port` | Port 22 is SSH, any other port is TLS |
+| `host` | Both SSH on 22 and TLS on 443; closed ports are skipped |
+
+**Check reverse-proxied apps by their public hostname**, not the proxy's IP: proxies pick the certificate and settings by hostname.
+
+## Reading the results
+
+| Result | Meaning | What to do |
+|---|---|---|
+| **PQ** | NIST-standard post-quantum key exchange (ML-KEM) | Nothing |
+| **PQ (non-NIST)** | Post-quantum, but not NIST-standardized (SSH's `sntrup761`, OpenSSH 9.0–9.8) | Fine for harvest-now-decrypt-later. ML-KEM arrives with OpenSSH 9.9+ |
+| **PQ (draft)** | Only pre-standard Kyber, which clients have dropped | Update the server |
+| **CLASSICAL** | Recorded traffic could be decrypted by a future quantum computer | Upgrade, or follow the hint pqcheck prints |
+| **ERROR** | pqcheck couldn't finish (wrong port, plain HTTP, firewall) | See the details column |
+
+The **KEY EXCHANGE** column is what a current client (OpenSSH 10, or a current browser) would actually negotiate. If a server supports ML-KEM but is configured to prefer a classical group, it is reported as CLASSICAL with a hint, because that's what clients really get.
+
+**Certificates** are shown for information only. Every public certificate today is RSA or ECDSA, because public CAs don't issue ML-DSA certificates yet, so a classical certificate isn't a finding. pqcheck does recognize ML-DSA and SLH-DSA certificates (e.g. from a private CA) when it sees them.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Nothing at or below the `--fail-on` level |
+| 1 | At least one finding (default `--fail-on classical`; `--fail-on non-nist` also flags sntrup761) |
+| 2 | Usage or configuration error |
+
+Use it in cron or CI to catch regressions.
+
+## How it works
+
+- **SSH**: an SSH server sends its list of key-exchange algorithms in the clear right after the connection opens, before authentication. pqcheck reads that list and disconnects. It predicts the negotiated algorithm the same way SSH does: the first entry in the *client's* preference list that the server supports.
+- **TLS key exchange**: pqcheck sends a TLS 1.3 ClientHello that lists key-exchange groups but includes no key shares. The server has to reply naming the group it wants. Removing that group and asking again enumerates every group the server accepts, including ones pqcheck can't compute itself.
+- **TLS certificate**: a minimal TLS 1.3 reader completes the key exchange and decrypts only the Certificate message. It advertises ML-DSA/SLH-DSA so servers with post-quantum certificates will present them. Nothing is verified or sent beyond that.
+
+## Rules
+
+Which algorithm counts as what lives in [`internal/rules/rules.json`](internal/rules/rules.json), not in code. When new algorithms ship, the rules file is updated. You can also use your own:
+
+```bash
+pqcheck --rules my-rules.json -f targets.txt
+```
+
+## What it doesn't check (yet)
+
+WireGuard-based VPNs (Tailscale, NetBird, Pangolin's tunnel, UniFi Site Magic/Teleport, plain WireGuard) don't use TLS or SSH, so a network probe can't see them. WireGuard has no post-quantum key exchange; the only protection is a pre-shared key. Local detectors for these are on the roadmap.
+
+## Roadmap
+
+- Local VPN detectors: WireGuard PSKs, Tailscale, NetBird, Pangolin/Newt
+- STARTTLS (SMTP, IMAP, POP3), LDAPS, PostgreSQL/MySQL TLS, RDP, QUIC/HTTP/3
+- Discover targets from Docker/Traefik/Caddy labels
+- Prometheus exporter mode
+
+## License
+
+MIT

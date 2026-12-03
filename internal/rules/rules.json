@@ -1,0 +1,83 @@
+{
+  "version": "2026-12-03",
+  "comment": "Classification data for pqcheck. Classes: pq-nist (NIST-standardized post-quantum, e.g. ML-KEM), pq (post-quantum but not NIST-standardized, e.g. sntrup761), pq-draft (pre-standard Kyber drafts; being retired), classical (breakable by a large quantum computer), marker (protocol pseudo-algorithms, ignored). First matching entry wins; '*' wildcards are allowed in names. Update this file when new algorithms ship; no code change needed.",
+
+  "ssh_kex": [
+    { "name": "mlkem768x25519-sha256", "class": "pq-nist", "note": "ML-KEM-768 + X25519 hybrid (FIPS 203). OpenSSH 9.9+, default from 10.0" },
+    { "name": "mlkem768nistp256-sha256", "class": "pq-nist", "note": "ML-KEM-768 + P-256 hybrid (IETF draft)" },
+    { "name": "mlkem1024nistp384-sha384", "class": "pq-nist", "note": "ML-KEM-1024 + P-384 hybrid (IETF draft)" },
+    { "name": "*mlkem*", "class": "pq-nist", "note": "ML-KEM based key exchange" },
+    { "name": "sntrup761x25519-sha512", "class": "pq", "note": "Streamlined NTRU Prime + X25519 hybrid. OpenSSH 9.0+ default; post-quantum but not NIST-standardized" },
+    { "name": "sntrup761x25519-sha512@openssh.com", "class": "pq", "note": "Streamlined NTRU Prime + X25519 hybrid (legacy name)" },
+    { "name": "*kyber*", "class": "pq-draft", "note": "Pre-standard Kyber" },
+    { "name": "kex-strict-*", "class": "marker", "note": "Terrapin strict-KEX marker" },
+    { "name": "ext-info-*", "class": "marker", "note": "Extension negotiation marker" },
+    { "name": "curve25519-sha256*", "class": "classical" },
+    { "name": "curve448-sha512", "class": "classical" },
+    { "name": "ecdh-sha2-*", "class": "classical" },
+    { "name": "diffie-hellman-*", "class": "classical" },
+    { "name": "gss-*", "class": "classical" }
+  ],
+
+  "ssh_client_order": [
+    "mlkem768x25519-sha256",
+    "sntrup761x25519-sha512",
+    "sntrup761x25519-sha512@openssh.com",
+    "curve25519-sha256",
+    "curve25519-sha256@libssh.org",
+    "ecdh-sha2-nistp256",
+    "ecdh-sha2-nistp384",
+    "ecdh-sha2-nistp521",
+    "diffie-hellman-group-exchange-sha256",
+    "diffie-hellman-group16-sha512",
+    "diffie-hellman-group18-sha512",
+    "diffie-hellman-group14-sha256"
+  ],
+
+  "ssh_hostkey": [
+    { "name": "*mldsa*", "class": "pq-nist", "note": "ML-DSA host key (FIPS 204)" },
+    { "name": "*slhdsa*", "class": "pq-nist", "note": "SLH-DSA host key (FIPS 205)" },
+    { "name": "ssh-ed25519*", "class": "classical" },
+    { "name": "sk-*", "class": "classical" },
+    { "name": "ecdsa-sha2-*", "class": "classical" },
+    { "name": "rsa-sha2-*", "class": "classical" },
+    { "name": "ssh-rsa*", "class": "classical" },
+    { "name": "ssh-dss*", "class": "classical" },
+    { "name": "ssh-ed448*", "class": "classical" }
+  ],
+
+  "tls_groups": [
+    { "name": "X25519MLKEM768", "id": 4588, "class": "pq-nist", "note": "ML-KEM-768 + X25519 hybrid; what Chrome, Firefox, Cloudflare and Go 1.24+ use" },
+    { "name": "SecP256r1MLKEM768", "id": 4587, "class": "pq-nist", "note": "ML-KEM-768 + P-256 hybrid" },
+    { "name": "SecP384r1MLKEM1024", "id": 4589, "class": "pq-nist", "note": "ML-KEM-1024 + P-384 hybrid" },
+    { "name": "MLKEM512", "id": 512, "class": "pq-nist", "note": "Pure ML-KEM-512 (no classical half)" },
+    { "name": "MLKEM768", "id": 513, "class": "pq-nist", "note": "Pure ML-KEM-768 (no classical half)" },
+    { "name": "MLKEM1024", "id": 514, "class": "pq-nist", "note": "Pure ML-KEM-1024 (no classical half)" },
+    { "name": "X25519Kyber768Draft00", "id": 25497, "class": "pq-draft", "note": "Pre-standard Kyber hybrid; browsers have dropped it" },
+    { "name": "SecP256r1Kyber768Draft00", "id": 25498, "class": "pq-draft", "note": "Pre-standard Kyber hybrid" },
+    { "name": "x25519", "id": 29, "class": "classical" },
+    { "name": "secp256r1", "id": 23, "class": "classical" },
+    { "name": "secp384r1", "id": 24, "class": "classical" },
+    { "name": "secp521r1", "id": 25, "class": "classical" },
+    { "name": "x448", "id": 30, "class": "classical" },
+    { "name": "ffdhe2048", "id": 256, "class": "classical" },
+    { "name": "ffdhe3072", "id": 257, "class": "classical" },
+    { "name": "ffdhe4096", "id": 258, "class": "classical" }
+  ],
+
+  "tls_client_groups": ["X25519MLKEM768", "x25519", "secp256r1", "secp384r1"],
+
+  "cert_signatures": [
+    { "name": "ML-DSA-44", "oid": "2.16.840.1.101.3.4.3.17", "class": "pq-nist", "note": "FIPS 204" },
+    { "name": "ML-DSA-65", "oid": "2.16.840.1.101.3.4.3.18", "class": "pq-nist", "note": "FIPS 204" },
+    { "name": "ML-DSA-87", "oid": "2.16.840.1.101.3.4.3.19", "class": "pq-nist", "note": "FIPS 204" },
+    { "name": "SLH-DSA", "oid": "2.16.840.1.101.3.4.3.2?", "class": "pq-nist", "note": "FIPS 205 (OIDs .20-.29)" },
+    { "name": "SLH-DSA", "oid": "2.16.840.1.101.3.4.3.3[01]", "class": "pq-nist", "note": "FIPS 205 (OIDs .30-.31)" },
+    { "name": "HashML-DSA/HashSLH-DSA", "oid": "2.16.840.1.101.3.4.3.3?", "class": "pq-nist", "note": "FIPS 204/205 pre-hash variants" },
+    { "name": "HashSLH-DSA", "oid": "2.16.840.1.101.3.4.3.4?", "class": "pq-nist", "note": "FIPS 205 pre-hash variants" },
+    { "name": "*RSA*", "class": "classical" },
+    { "name": "*ECDSA*", "class": "classical" },
+    { "name": "Ed25519", "class": "classical" },
+    { "name": "DSA*", "class": "classical" }
+  ]
+}
