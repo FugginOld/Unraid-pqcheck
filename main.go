@@ -322,18 +322,21 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		}
 		return s
 	}
-	acc := func(s string) string {
+	// link prints a URL with no color codes inside it, wrapped in an OSC 8
+	// hyperlink so terminals that support it open exactly this address
+	// instead of guessing where the link starts and ends.
+	link := func(u string) string {
 		if color {
-			return "\033[1;34m" + s + "\033[0m"
+			return "\033]8;;" + u + "\033\\" + u + "\033]8;;\033\\"
 		}
-		return s
+		return u
 	}
 	fmt.Fprintf(stdout, "\n  %s %s\n\n", b("pqcheck web UI"), version)
 	if host != "" {
-		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n\n", acc(fmt.Sprintf("http://%s/?t=%s", net.JoinHostPort(host, strconv.Itoa(port)), srv.Token())))
-		fmt.Fprintf(stdout, "  On this machine you can also use %s\n", local)
+		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n\n", link(fmt.Sprintf("http://%s/?t=%s", net.JoinHostPort(host, strconv.Itoa(port)), srv.Token())))
+		fmt.Fprintf(stdout, "  On this machine you can also use %s\n", link(local))
 	} else {
-		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n", acc(local))
+		fmt.Fprintf(stdout, "  Open this link in your browser:\n\n    %s\n", link(local))
 	}
 	if *idle > 0 {
 		fmt.Fprintf(stdout, "  Stops after %s with no activity, or press Ctrl+C.\n\n", *idle)
