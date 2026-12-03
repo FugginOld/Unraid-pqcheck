@@ -59,3 +59,24 @@ func TestDisplayName(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHAdviceByVersion(t *testing.T) {
+	cases := []struct {
+		software string
+		status   probe.Status
+		want     string
+	}{
+		{"OpenSSH 10.2p1 · Ubuntu-2ubuntu1", probe.StatusClassical, "new enough for ML-KEM"},
+		{"OpenSSH_9.6p1 Ubuntu-3ubuntu13", probe.StatusClassical, "supports sntrup761, but it's switched off"},
+		{"OpenSSH 8.9p1 · Ubuntu-3ubuntu0.10", probe.StatusClassical, "OpenSSH 9.0+ adds sntrup761"},
+		{"dropbear_2022.83", probe.StatusClassical, "Dropbear"},
+		{"OpenSSH 9.2p1 · Debian-2+deb12u5", probe.StatusPQNonStd, "NIST ML-KEM needs OpenSSH 9.9+"},
+		{"OpenSSH 10.0p2", probe.StatusPQNonStd, "leaves out mlkem768x25519-sha256"},
+	}
+	for _, c := range cases {
+		fx, _ := Fixes([]probe.Result{{Host: "h", Port: 22, Protocol: "ssh", Status: c.status, Software: c.software}})
+		if len(fx) != 1 || !strings.Contains(fx[0].Advice, c.want) {
+			t.Errorf("%s: got %+v, want advice containing %q", c.software, fx, c.want)
+		}
+	}
+}

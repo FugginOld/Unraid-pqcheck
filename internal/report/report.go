@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -313,10 +314,16 @@ func Fixes(rs []probe.Result) (fixes []Fix, notes []string) {
 			add(r.Status, "No ML-KEM. The server or proxy needs OpenSSL 3.5+, BoringSSL/AWS-LC, or Go 1.24+ (recent Caddy/Traefik).", r)
 		case r.Protocol == "ssh" && r.Status == probe.StatusClassical && strings.Contains(strings.ToLower(r.Software), "dropbear"):
 			add(r.Status, "Dropbear without post-quantum key exchange. Check for a firmware update.", r)
+		case r.Protocol == "ssh" && r.Status == probe.StatusClassical && opensshAtLeast(r.Software, 9, 9):
+			add(r.Status, "OpenSSH is new enough for ML-KEM, but it's switched off. A KexAlgorithms line in sshd_config (or sshd_config.d/) leaves it out. Run sshd -T | grep kexalgorithms on the server to see what is active.", r)
+		case r.Protocol == "ssh" && r.Status == probe.StatusClassical && opensshAtLeast(r.Software, 9, 0):
+			add(r.Status, "OpenSSH supports sntrup761, but it's switched off. A KexAlgorithms line in sshd_config (or sshd_config.d/) leaves it out. Updating to OpenSSH 9.9+ also adds ML-KEM.", r)
 		case r.Protocol == "ssh" && r.Status == probe.StatusClassical:
 			add(r.Status, "No post-quantum key exchange. OpenSSH 9.0+ adds sntrup761; 9.9+ adds ML-KEM.", r)
 		case r.Status == probe.StatusPQDraft:
 			add(r.Status, "Only pre-standard Kyber, which clients have dropped. Update to get ML-KEM.", r)
+		case r.Protocol == "ssh" && r.Status == probe.StatusPQNonStd && opensshAtLeast(r.Software, 9, 9):
+			add(r.Status, "Post-quantum via sntrup761, which is fine. This OpenSSH also supports ML-KEM, but a KexAlgorithms line leaves out mlkem768x25519-sha256.", r)
 		case r.Protocol == "ssh" && r.Status == probe.StatusPQNonStd:
 			add(r.Status, "Post-quantum via sntrup761, which is fine against harvest-now-decrypt-later. NIST ML-KEM needs OpenSSH 9.9+.", r)
 		case r.Status == probe.StatusError:
@@ -324,6 +331,20 @@ func Fixes(rs []probe.Result) (fixes []Fix, notes []string) {
 		}
 	}
 	return fixes, notes
+}
+
+var opensshVersion = regexp.MustCompile(`OpenSSH[_ ](\d+)\.(\d+)`)
+
+// opensshAtLeast reports whether an SSH banner (or the software string made
+// from it) is OpenSSH major.minor or newer. Other servers report false.
+func opensshAtLeast(software string, major, minor int) bool {
+	m := opensshVersion.FindStringSubmatch(software)
+	if m == nil {
+		return false
+	}
+	maj, _ := strconv.Atoi(m[1])
+	min, _ := strconv.Atoi(m[2])
+	return maj > major || (maj == major && min >= minor)
 }
 
 func shortTarget(r probe.Result) string {
