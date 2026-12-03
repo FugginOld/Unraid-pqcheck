@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/serversathome/pqcheck/internal/rules"
@@ -58,8 +59,26 @@ func TLS(ctx context.Context, target, addr, sni string, opt Options) Result {
 		}
 	}
 	first, err := sendHello(ctx, addr, sni, clientIDs, opt.Timeout)
+	if errors.Is(err, errSNI) && sni == "" {
+		// The server won't talk without a hostname (common for TrueNAS, and
+		// for proxies set to reject unknown names). Try the IP's reverse DNS.
+		for _, name := range reverseNames(ctx, addr) {
+			if f, e := sendHello(ctx, addr, name, clientIDs, opt.Timeout); e == nil {
+				first, err, sni = f, nil, name
+				res.Note = "server requires a hostname; used " + name + " from reverse DNS"
+				break
+			}
+		}
+	}
 	if err != nil {
 		res.Status, res.Error = StatusError, err.Error()
+		if errors.Is(err, errSNI) {
+			if sni == "" {
+				res.Error = "server requires a hostname: use https://<hostname> or add ?sni=<hostname>"
+			} else {
+				res.Error = "server does not serve the hostname " + sni
+			}
+		}
 		return res
 	}
 
@@ -122,6 +141,32 @@ func TLS(ctx context.Context, target, addr, sni string, opt Options) Result {
 		res.Certificate = &Algorithm{Name: e.Name, Class: e.Class}
 	}
 	return res
+}
+
+var errSNI = errors.New("server rejected the hostname (SNI)")
+
+// reverseNames returns hostnames for an IP address via reverse DNS.
+func reverseNames(ctx context.Context, addr string) []string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || net.ParseIP(host) == nil {
+		return nil
+	}
+	lctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	names, err := net.DefaultResolver.LookupAddr(lctx, host)
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		if n = strings.TrimSuffix(n, "."); n != "" {
+			out = append(out, n)
+		}
+	}
+	if len(out) > 3 {
+		out = out[:3]
+	}
+	return out
 }
 
 func without(ids []uint16, id uint16) []uint16 {
@@ -255,7 +300,10 @@ func readServerHello(r io.Reader) (helloResult, error) {
 				case 40, 47, 71, 70: // handshake_failure, illegal_parameter, insufficient_security, protocol_version
 					return helloResult{outcome: outcomeNone}, nil
 				case 112: // unrecognized_name
-					return helloResult{}, errors.New("server rejected the hostname (SNI); try the name it serves")
+					if data[0] == 1 { // warning level: the handshake continues
+						continue
+					}
+					return helloResult{}, errSNI
 				}
 				return helloResult{}, fmt.Errorf("server sent TLS alert %d", data[1])
 			}
