@@ -1,7 +1,7 @@
 # Build: docker build -t pqcheck .
 # Run:   docker run --rm --network host pqcheck truenas.lan
 #        docker run --rm --network host -v ./targets.txt:/targets.txt:ro pqcheck -f /targets.txt
-FROM golang:1.24-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod ./
 COPY . .
