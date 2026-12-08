@@ -1,0 +1,7 @@
+Cond="version_compare(parse_ini_file('/etc/unraid-version')['version'],'7.2.0-beta','>=')"
+Menu="Dashboard:0"
+---
+<?PHP
+require_once '/usr/local/emhttp/plugins/pqcheck/tile.php';
+$mytiles['pqcheck']['column1'] = pq_tile(pq_state());
+?>

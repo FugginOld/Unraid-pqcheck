@@ -119,6 +119,12 @@ ok(pq_safe('<img src=x onerror=1>$(id)') === 'img srcx onerror1id', 'notificatio
 pq_config_save(['schedule' => 'off', 'history_keep' => 5] + $def);
 ok(pq_config()['history_keep'] === 5, 'saved config read back');
 
+// Dashboard tile: no data, data, and nothing from the file reaches the page raw
+require __DIR__ . '/../source/usr/local/emhttp/plugins/pqcheck/tile.php';
+ok(str_contains(pq_tile([]), 'No scan yet'), 'tile without a scan');
+$tile = pq_tile(['last' => ['time' => '<img>', 'source' => '<img>', 'pct' => '50<img>', 'pq' => '1<img>', 'checked' => '<img>', 'counts' => ['CLASSICAL' => '1<img>']]]);
+ok(str_contains($tile, '50%') && str_contains($tile, '1 to fix') && !str_contains($tile, '<img>'), 'tile values coerced');
+
 $rm = function ($d) use (&$rm) { foreach (glob("$d/*") as $f) is_dir($f) ? $rm($f) : unlink($f); rmdir($d); };
 $rm($tmp);
 echo $failed ? "$failed failed\n" : "lib: all passed\n";
