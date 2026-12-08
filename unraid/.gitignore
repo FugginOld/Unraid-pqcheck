@@ -1,0 +1,5 @@
+# The root .gitignore ignores anything called "pqcheck" (the built binary), which
+# would also hide the plugin folder. Folders are tracked; the binaries are not.
+!pqcheck/
+pqcheck-unraid
+/build/
