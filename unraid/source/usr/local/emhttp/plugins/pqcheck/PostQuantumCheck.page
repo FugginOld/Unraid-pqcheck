@@ -1,0 +1,64 @@
+Menu="UNRAID-OS"
+Title="Post-Quantum Check"
+Icon="lock"
+Tag="lock"
+Markdown="false"
+---
+<link rel="stylesheet" href="<?PHP autov('/plugins/pqcheck/pqcheck.css')?>">
+
+<div id="pq" data-csrf="<?=htmlspecialchars($var['csrf_token'] ?? '')?>">
+  <div class="title"><span class="left"><b><i class="fa fa-search"></i>Scan</b></span><span class="muted" id="pq-ver"></span></div>
+  <form class="scanbar" id="pq-form">
+    <div class="field"><label for="pq-subnets">Subnet to sweep:</label>
+      <input type="text" id="pq-subnets" placeholder="192.168.1.0/24" autocomplete="off" spellcheck="false">
+      <div class="hint">Checks SSH (22) and HTTPS (443) on every address. Separate several with commas.</div></div>
+    <div class="field"><label for="pq-targets">Extra targets (optional, one per line):</label>
+      <textarea id="pq-targets" spellcheck="false" placeholder="https://proxmox.lan:8006&#10;ssh://nas.lan:2222&#10;https://10.0.0.5?sni=truenas.lan"></textarea>
+      <div class="hint">Using <b>Tailscale</b> or <b>NetBird</b>? Paste the output of <code>tailscale status</code> or <code>netbird status -d</code> here and pqcheck checks every device on your mesh.</div></div>
+    <div class="scanbtn"><button id="pq-go" type="submit">Scan</button><button id="pq-cancel" type="button" style="display:none">Stop</button></div>
+  </form>
+  <div class="err" id="pq-err"></div>
+  <div class="progress" id="pq-progress"><div></div></div>
+  <div class="progtext" id="pq-progtext"></div>
+  <div class="layout">
+    <section>
+      <div class="title"><span class="left"><b><i class="fa fa-list"></i>Results</b></span></div>
+      <div class="toolbar" id="pq-toolbar">
+        <button type="button" class="chip on" data-f="all">All <span id="pq-n-all">0</span></button>
+        <button type="button" class="chip" data-f="PQ">PQ <span id="pq-n-PQ">0</span></button>
+        <button type="button" class="chip" data-f="PQ-NONSTD">PQ (non-NIST) <span id="pq-n-PQ-NONSTD">0</span></button>
+        <button type="button" class="chip" data-f="CLASSICAL">Classical <span id="pq-n-CLASSICAL">0</span></button>
+        <button type="button" class="chip" data-f="ERROR">Errors <span id="pq-n-ERROR">0</span></button>
+        <input type="text" class="search" id="pq-search" placeholder="Filter hosts, software…" spellcheck="false">
+      </div>
+      <div class="fixfilter" id="pq-fixfilter"></div>
+      <table class="unraid" id="pq-table" style="display:none"><thead><tr>
+        <th data-k="status">Result</th><th data-k="host">Host</th><th data-k="svc">Service</th><th data-k="kex">Key exchange</th><th data-k="details">Details</th>
+      </tr></thead><tbody id="pq-rows"></tbody></table>
+      <div class="empty" id="pq-empty">
+        <svg viewBox="0 0 32 32"><rect x="6" y="14" width="20" height="15" rx="3" fill="#ff8c2f"/><path d="M10 14v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#ff8c2f" stroke-width="3"/><circle cx="16" cy="21" r="2.2" fill="#161616"/></svg>
+        <h3>Is your homelab post-quantum?</h3>
+        <div>Enter your subnet and press <b>Scan</b>. pqcheck asks each server which key exchanges it supports,<br>before any login, then disconnects. It needs no passwords and changes nothing.</div>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="block"><div class="title"><span class="left"><b><i class="fa fa-tachometer"></i>Score</b></span></div>
+        <div class="score" id="pq-score">–<small>post-quantum</small></div>
+        <div class="bar" id="pq-bar"><div id="pq-barfill"></div></div>
+        <div class="counts" id="pq-counts">No results yet</div></div>
+      <div class="block"><div class="title"><span class="left"><b><i class="fa fa-wrench"></i>What to fix</b></span></div>
+        <div id="pq-fixes"></div><div id="pq-notes"></div></div>
+      <div class="block"><div class="title"><span class="left"><b><i class="fa fa-history"></i>History</b></span><a href="/Settings/PostQuantumCheckSettings">Settings</a></div>
+        <div id="pq-history"></div><div class="note" id="pq-histnote"></div></div>
+      <div class="block"><div class="title"><span class="left"><b><i class="fa fa-download"></i>Export</b></span></div>
+        <div class="exports"><button id="pq-csv" type="button" disabled>CSV</button><button id="pq-json" type="button" disabled>JSON</button></div></div>
+      <div class="block"><div class="title"><span class="left"><b><i class="fa fa-info-circle"></i>What the results mean</b></span></div>
+        <div style="display:grid;gap:10px;font-size:13px">
+          <div class="badge" style="font-weight:500"><span data-icon="PQ"></span><span><b>PQ</b> <span class="muted">uses NIST's ML-KEM</span></span></div>
+          <div class="badge" style="font-weight:500"><span data-icon="PQ-NONSTD"></span><span><b>PQ (non-NIST)</b> <span class="muted">sntrup761, still protected</span></span></div>
+          <div class="badge" style="font-weight:500"><span data-icon="CLASSICAL"></span><span><b>Classical</b> <span class="muted">recorded traffic could be decrypted later</span></span></div>
+        </div></div>
+    </aside>
+  </div>
+</div>
+<script src="<?PHP autov('/plugins/pqcheck/pqcheck.js')?>"></script>
