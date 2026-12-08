@@ -1,0 +1,40 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name      "pqcheck">
+<!ENTITY author    "FugginOld">
+<!ENTITY version   "2026.12.08">
+<!ENTITY launch    "Tools/PostQuantumCheck">
+<!ENTITY pluginURL "https://raw.githubusercontent.com/FugginOld/Unraid-pqcheck/main/pqcheck.plg">
+<!ENTITY md5       "00000000000000000000000000000000">
+]>
+
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="lock" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
+
+<CHANGES>
+###2026.12.08###
+- First release: pqcheck as an Unraid page, with scan history, scheduled scans,
+  notifications, a Dashboard tile and the pqcheck command.
+</CHANGES>
+
+<!-- md5 above is set from the release build's output before this file reaches main. -->
+<FILE Name="/boot/config/plugins/pqcheck/pqcheck-&version;-x86_64-1.txz" Run="upgradepkg --install-new">
+<URL>https://github.com/FugginOld/Unraid-pqcheck/releases/download/&version;/pqcheck-&version;-x86_64-1.txz</URL>
+<MD5>&md5;</MD5>
+</FILE>
+
+<FILE Run="/bin/bash">
+<INLINE>
+bash /usr/local/emhttp/plugins/pqcheck/scripts/install.sh
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+bash /usr/local/emhttp/plugins/pqcheck/scripts/remove.sh
+removepkg pqcheck
+rm -rf /usr/local/emhttp/plugins/pqcheck
+rm -f /boot/config/plugins/pqcheck/*.txz
+</INLINE>
+</FILE>
+
+</PLUGIN>
