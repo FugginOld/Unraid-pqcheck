@@ -1,0 +1,54 @@
+Menu="Utilities"
+Title="Post-Quantum Check"
+Icon="lock"
+Tag="lock"
+Markdown="false"
+---
+<?PHP
+require_once '/usr/local/emhttp/plugins/pqcheck/lib.php';
+$c = pq_config();
+$h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES);
+$opts = function (array $list, $cur) use ($h) {
+    foreach ($list as $v => $label) echo '<option value="' . $h($v) . '"' . ((string) $v === (string) $cur ? ' selected' : '') . '>' . $h($label) . '</option>';
+};
+?>
+<form id="pq-settings" data-csrf="<?=$h($var['csrf_token'] ?? '')?>">
+<dl><dt>Save scan history:</dt><dd><select name="history"><?PHP $opts([1 => 'Yes', 0 => 'No'], (int) $c['history'])?></select></dd></dl>
+<dl><dt>History folder:</dt><dd><input type="text" name="history_dir" value="<?=$h($c['history_dir'])?>"></dd></dl>
+<dl><dt>Scans to keep:</dt><dd><input type="number" name="history_keep" min="1" max="365" value="<?=$h($c['history_keep'])?>"></dd></dl>
+<dl><dt>Scheduled scan:</dt><dd><select name="schedule"><?PHP $opts(['off' => 'Off', 'daily' => 'Daily', 'weekly' => 'Weekly (Sunday)', 'monthly' => 'Monthly (1st)'], $c['schedule'])?></select></dd></dl>
+<dl><dt>Start at:</dt><dd><select name="hour"><?PHP $opts(array_combine(range(0, 23), array_map(fn($i) => sprintf('%02d:00', $i), range(0, 23))), $c['hour'])?></select></dd></dl>
+<dl><dt>Subnets to sweep:</dt><dd><input type="text" name="subnets" placeholder="192.168.1.0/24" value="<?=$h($c['subnets'])?>"></dd></dl>
+<dl><dt>Extra targets, one per line:</dt><dd><textarea name="targets" rows="5" spellcheck="false"><?=$h($c['targets'])?></textarea></dd></dl>
+<dl><dt>Notify about new findings:</dt><dd><select name="notify"><?PHP $opts([1 => 'Yes', 0 => 'No'], (int) $c['notify'])?></select></dd></dl>
+<dl><dt>&nbsp;</dt><dd>
+  <input type="submit" value="Apply">
+  <input type="button" id="pq-clear" value="Clear history">
+  <input type="button" value="Open scanner" onclick="location.href='/Tools/PostQuantumCheck'">
+  <span id="pq-msg" role="status"></span>
+</dd></dl>
+</form>
+<script>
+(() => {
+  const form = document.getElementById("pq-settings"), msg = document.getElementById("pq-msg");
+  async function post(op, data, done) {
+    msg.textContent = "Saving…";
+    try {
+      const resp = await fetch("/plugins/pqcheck/api.php?op=" + op,
+        { method: "POST", body: new URLSearchParams({ csrf_token: form.dataset.csrf, body: JSON.stringify(data) }) });
+      const j = await resp.json();
+      msg.textContent = resp.ok ? done : (j.error || "HTTP " + resp.status);
+    } catch (_) { msg.textContent = "That did not work. Reload the page and try again."; }
+  }
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    d.history = d.history === "1";
+    d.notify = d.notify === "1";
+    post("settings", d, "Saved.");
+  });
+  document.getElementById("pq-clear").addEventListener("click", () => {
+    if (confirm("Delete all saved pqcheck scans?")) post("clear", {}, "History cleared.");
+  });
+})();
+</script>
