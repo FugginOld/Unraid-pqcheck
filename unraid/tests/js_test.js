@@ -9,6 +9,10 @@ const UPSTREAM = "c65e4426bbd372f7e868890afe88a690fc4f1db493504fc1fc0041cdda07ed
 assert.strictEqual(crypto.createHash("sha256").update(read("internal/web/index.html")).digest("hex"), UPSTREAM,
   "internal/web/index.html changed: port the change to pqcheck.js, then update this hash");
 
+// Unraid's default-fonts.css draws a Docker whale in front of every [data-icon].
+for (const f of ["pqcheck.js", "PostQuantumCheck.page"])
+  assert.ok(!/data-icon|dataset\.icon/.test(read("unraid/source/usr/local/emhttp/plugins/pqcheck/" + f)), f + " uses data-icon");
+
 const els = {};
 function el(id) {
   return els[id] ||= { id, innerHTML: "", textContent: "", value: "", disabled: false, dataset: { csrf: "t" }, style: {},

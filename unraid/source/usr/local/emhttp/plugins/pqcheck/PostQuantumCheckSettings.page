@@ -47,6 +47,13 @@ $opts = function (array $list, $cur) use ($h) {
     d.notify = d.notify === "1";
     post("settings", d, "Saved.");
   });
+  // Offer this server's own subnet; the placeholder is only an example.
+  const subnets = form.elements.subnets;
+  if (!subnets.value && !form.elements.targets.value) {
+    fetch("/plugins/pqcheck/api.php?op=info").then((r) => r.json())
+      .then((j) => { if (j.subnets && j.subnets.length && !subnets.value) subnets.value = j.subnets[0]; })
+      .catch(() => {});
+  }
   document.getElementById("pq-clear").addEventListener("click", () => {
     if (confirm("Delete all saved pqcheck scans?")) post("clear", {}, "History cleared.");
   });

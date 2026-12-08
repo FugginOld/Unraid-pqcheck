@@ -20,7 +20,7 @@ function icon(st) {
   if (st === "ERROR") return `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.2" fill="none" stroke="${c}" stroke-width="1.8"/><path d="M10 5.5v5.5" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="14.2" r="1.3" fill="${c}"/></svg>`;
   return `<svg viewBox="0 0 20 20"><path d="M10 2l8.5 15h-17z" fill="${c}"/><path d="M10 7.5v4.3" stroke="#161616" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.2" fill="#161616"/></svg>`;
 }
-root.querySelectorAll("[data-icon]").forEach(el => el.innerHTML = icon(el.dataset.icon));
+root.querySelectorAll("[data-pq]").forEach(el => el.innerHTML = icon(el.dataset.pq));   // our own attribute: the webGui styles the "icon" one
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 

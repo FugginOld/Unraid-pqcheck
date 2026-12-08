@@ -54,9 +54,9 @@ Markdown="false"
         <div class="exports"><button id="pq-csv" type="button" disabled>CSV</button><button id="pq-json" type="button" disabled>JSON</button></div></div>
       <div class="block"><div class="title"><span class="left"><b><i class="fa fa-info-circle"></i>What the results mean</b></span></div>
         <div style="display:grid;gap:10px;font-size:13px">
-          <div class="badge" style="font-weight:500"><span data-icon="PQ"></span><span><b>PQ</b> <span class="muted">uses NIST's ML-KEM</span></span></div>
-          <div class="badge" style="font-weight:500"><span data-icon="PQ-NONSTD"></span><span><b>PQ (non-NIST)</b> <span class="muted">sntrup761, still protected</span></span></div>
-          <div class="badge" style="font-weight:500"><span data-icon="CLASSICAL"></span><span><b>Classical</b> <span class="muted">recorded traffic could be decrypted later</span></span></div>
+          <div class="badge" style="font-weight:500"><span data-pq="PQ"></span><span><b>PQ</b> <span class="muted">uses NIST's ML-KEM</span></span></div>
+          <div class="badge" style="font-weight:500"><span data-pq="PQ-NONSTD"></span><span><b>PQ (non-NIST)</b> <span class="muted">sntrup761, still protected</span></span></div>
+          <div class="badge" style="font-weight:500"><span data-pq="CLASSICAL"></span><span><b>Classical</b> <span class="muted">recorded traffic could be decrypted later</span></span></div>
         </div></div>
     </aside>
   </div>
