@@ -1,0 +1,125 @@
+<?php
+/* php unraid/tests/lib_test.php */
+$tmp = str_replace('\\', '/', sys_get_temp_dir()) . '/pqtest-' . getmypid();
+mkdir("$tmp/flash", 0700, true);
+define('PQ_FLASH', "$tmp/flash");
+define('PQ_BIN', [PHP_BINARY, __DIR__ . '/fake_backend.php']);
+define('PQ_LOCK', "$tmp/lock");
+define('PQ_CRON', "$tmp/cron");
+define('PQ_UPDATE_CRON', "$tmp/no-such-update_cron");
+require __DIR__ . '/../source/usr/local/emhttp/plugins/pqcheck/lib.php';
+
+$failed = 0;
+function ok(bool $cond, string $what): void {
+    global $failed;
+    if (!$cond) { $failed++; echo "FAIL: $what\n"; }
+}
+function throws(callable $f): bool {
+    try { $f(); } catch (InvalidArgumentException $e) { return true; }
+    return false;
+}
+function r(string $target, string $status): array { return ['target' => $target, 'status' => $status]; }
+
+// score: errors are not counted as checked
+$s = pq_score([r('a', 'PQ'), r('b', 'PQ-NONSTD'), r('c', 'CLASSICAL'), r('d', 'ERROR')]);
+ok($s['pct'] === 66 && $s['checked'] === 3 && $s['pq'] === 2, 'score 2 of 3');
+ok(pq_score([])['pct'] === null, 'no score without results');
+
+// config validation
+$def = pq_config();
+ok($def['history_dir'] === '/mnt/user/appdata/pqcheck' && $def['schedule'] === 'off', 'defaults');
+ok(pq_config_clean($def) === $def, 'defaults are valid');
+foreach (['/mnt/user/appdata', '/etc/pqcheck/x', '/mnt/user/appdata/../../etc', 'relative/dir', "/mnt/user/appdata/a\nb"] as $bad) {
+    ok(throws(fn() => pq_config_clean(['history_dir' => $bad] + $def)), "rejects history_dir $bad");
+}
+ok(throws(fn() => pq_config_clean(['schedule' => 'daily'] + $def)), 'schedule needs something to scan');
+ok(throws(fn() => pq_config_clean(['schedule' => 'hourly', 'subnets' => 'x'] + $def)), 'unknown schedule');
+ok(pq_config_clean(['hour' => '99', 'history_keep' => '0'] + $def)['hour'] === 23, 'hour clamped');
+
+// cron follows the schedule, and turning it off removes the entry
+$cfg = pq_config_clean(['schedule' => 'weekly', 'hour' => 4, 'subnets' => '192.168.1.0/24'] + $def);
+ok(str_starts_with((string) pq_cron_line($cfg), '0 4 * * 0 '), 'weekly line');
+ok(str_starts_with((string) pq_cron_line(['schedule' => 'monthly'] + $cfg), '0 4 1 * * '), 'monthly line');
+ok(str_starts_with((string) pq_cron_line(['schedule' => 'daily'] + $cfg), '0 4 * * * '), 'daily line');
+pq_cron_apply($cfg);
+ok(is_file(PQ_CRON) && str_contains(file_get_contents(PQ_CRON), 'scheduled.php'), 'cron written');
+pq_cron_apply(['schedule' => 'off'] + $cfg);
+ok(!file_exists(PQ_CRON), 'cron removed when off');
+
+// never create a history folder whose parent is missing (stopped array)
+ok(pq_history_dir(['history_dir' => "$tmp/missing/pq"] + $def) === null, 'no parent, no folder');
+ok(!is_dir("$tmp/missing"), 'parent not created');
+ok(pq_history_dir(['history_dir' => "$tmp/hist"] + $def) === "$tmp/hist", 'leaf created');
+
+// a finished scan is streamed through, saved, and summarised
+$hist = ['history_dir' => "$tmp/hist", 'history_keep' => 2] + $def;
+$seen = '';
+$res = pq_scan(['targets' => 'ok'], 'manual', $hist, function ($status, $chunk) use (&$seen) { $seen .= $chunk; return true; });
+ok($res['status'] === 200 && str_contains($seen, '"type":"done"'), 'stream passed through');
+ok(count($res['record']['results'] ?? []) === 2 && $res['saved'] === true, 'record saved');
+ok(pq_state()['last']['pct'] === 50, 'state summary written');
+$list = pq_history_list($hist);
+ok(count($list) === 1 && $list[0]['pct'] === 50 && $list[0]['source'] === 'manual', 'history listed');
+ok(str_contains((string) pq_history_get($hist, $list[0]['id']), '"results"'), 'history read back');
+ok(pq_history_get($hist, '../../flash/last') === null, 'bad id rejected');
+sleep(1); pq_scan(['targets' => 'ok'], 'manual', $hist);
+sleep(1); pq_scan(['targets' => 'ok'], 'manual', $hist);
+$list = pq_history_list($hist);
+ok(count($list) === 2 && $list[0]['id'] > $list[1]['id'], 'pruned to 2, newest first');
+file_put_contents("$tmp/hist/keep.txt", 'mine');
+pq_history_clear($hist);
+ok(pq_history_list($hist) === [] && is_file("$tmp/hist/keep.txt"), 'clear removes only our files');
+
+// a retry (save=false) leaves history and summary alone
+unlink(PQ_FLASH . '/last.json');
+pq_scan(['targets' => 'ok'], 'manual', $hist, null, false);
+ok(pq_history_list($hist) === [] && !isset(pq_state()['last']), 'unsaved scan');
+
+// backend refusal
+$res = pq_scan(['targets' => 'bad'], 'manual', $hist);
+ok($res['status'] === 400 && $res['error'] === 'nope' && pq_history_list($hist) === [], 'error passed on');
+
+// Stop: the emitter says the browser is gone, the backend is killed, nothing saved
+$beats = 0;
+$t = microtime(true);
+$res = pq_scan(['targets' => 'slow'], 'manual', $hist, function ($status, $chunk) use (&$beats) {
+    if (trim($chunk) === '') $beats++;
+    return $beats < 2;
+});
+ok($beats >= 2, 'heartbeat while quiet');
+ok($res['aborted'] === true && microtime(true) - $t < 8, 'killed on abort');
+ok(pq_history_list($hist) === [], 'aborted scan not saved');
+
+// one scan at a time
+$lock = fopen(PQ_LOCK, 'c'); flock($lock, LOCK_EX);
+ok(pq_scan(['targets' => 'ok'], 'manual', $hist)['status'] === 409, 'second scan refused');
+flock($lock, LOCK_UN); fclose($lock);
+
+// what counts as a new finding
+[$new, $state] = pq_new_findings([], [r('a', 'CLASSICAL'), r('b', 'PQ'), r('c', 'ERROR')]);
+ok(array_column($new, 'target') === ['a'], 'first run flags classical');
+[$new, $state] = pq_new_findings($state, [r('a', 'ERROR'), r('b', 'CLASSICAL')]);
+ok(array_column($new, 'target') === ['b'], 'regression flagged, error ignored');
+ok($state['a'] === 'CLASSICAL', 'error keeps last known state');
+[$new] = pq_new_findings($state, [r('a', 'CLASSICAL'), r('b', 'CLASSICAL')]);
+ok($new === [], 'no repeat alerts');
+
+// scheduled run notifies once, with safe text
+$sent = [];
+$send = function (...$a) use (&$sent) { $sent[] = $a; };
+pq_write(PQ_FLASH . '/config.json', json_encode(['targets' => 'ok', 'history_dir' => "$tmp/hist"] + $def));
+pq_scheduled($send);
+sleep(1);
+pq_scheduled($send);
+ok(count($sent) === 1 && str_contains($sent[0][1], 'tls://b:443'), 'one notification for the new finding');
+ok(pq_state()['last']['source'] === 'schedule', 'source recorded');
+ok(pq_safe('<img src=x onerror=1>$(id)') === 'img srcx onerror1id', 'notification text stripped');
+
+// settings round trip
+pq_config_save(['schedule' => 'off', 'history_keep' => 5] + $def);
+ok(pq_config()['history_keep'] === 5, 'saved config read back');
+
+$rm = function ($d) use (&$rm) { foreach (glob("$d/*") as $f) is_dir($f) ? $rm($f) : unlink($f); rmdir($d); };
+$rm($tmp);
+echo $failed ? "$failed failed\n" : "lib: all passed\n";
+exit($failed ? 1 : 0);
