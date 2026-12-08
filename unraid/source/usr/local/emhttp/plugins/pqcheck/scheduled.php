@@ -1,6 +1,6 @@
 <?PHP
-/* Run by cron. `scheduled.php --cron` only rewrites the cron entry (at install
- * and every boot, since /etc/cron.d does not survive a reboot). */
+/* Run by cron. `scheduled.php --cron` only rewrites the cron entry from the
+ * settings (at install and at boot). */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   // never a web request
 require_once __DIR__ . '/lib.php';
 

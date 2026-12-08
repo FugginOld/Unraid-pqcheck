@@ -10,6 +10,7 @@ if ($mode === 'bad') {
 echo "200\n";
 $line(['type' => 'start', 'total' => 2]);
 if ($mode === 'slow') sleep(20);
+if ($mode === 'crash') exit(2);
 $line(['type' => 'result', 'result' => ['target' => 'tls://a:443', 'status' => 'PQ']]);
 $line(['type' => 'result', 'result' => ['target' => 'tls://b:443', 'status' => 'CLASSICAL']]);
 $line(['type' => 'done', 'total' => 2, 'elapsed_ms' => 5, 'fixes' => [], 'notes' => []]);

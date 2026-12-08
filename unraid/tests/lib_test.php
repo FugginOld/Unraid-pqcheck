@@ -5,7 +5,6 @@ mkdir("$tmp/flash", 0700, true);
 define('PQ_FLASH', "$tmp/flash");
 define('PQ_BIN', [PHP_BINARY, __DIR__ . '/fake_backend.php']);
 define('PQ_LOCK', "$tmp/lock");
-define('PQ_CRON', "$tmp/cron");
 define('PQ_UPDATE_CRON', "$tmp/no-such-update_cron");
 require __DIR__ . '/../source/usr/local/emhttp/plugins/pqcheck/lib.php';
 
@@ -29,12 +28,15 @@ ok(pq_score([])['pct'] === null, 'no score without results');
 $def = pq_config();
 ok($def['history_dir'] === '/mnt/user/appdata/pqcheck' && $def['schedule'] === 'off', 'defaults');
 ok(pq_config_clean($def) === $def, 'defaults are valid');
-foreach (['/mnt/user/appdata', '/etc/pqcheck/x', '/mnt/user/appdata/../../etc', 'relative/dir', "/mnt/user/appdata/a\nb"] as $bad) {
+foreach (['/mnt/user/appdata', '/etc/pqcheck/x', '/mnt/user/appdata/../../etc', 'relative/dir', "/mnt/user/appdata/a\nb", '/mnt/*/*/*', '/mnt/user/appdata/a[1]'] as $bad) {
     ok(throws(fn() => pq_config_clean(['history_dir' => $bad] + $def)), "rejects history_dir $bad");
 }
 ok(throws(fn() => pq_config_clean(['schedule' => 'daily'] + $def)), 'schedule needs something to scan');
 ok(throws(fn() => pq_config_clean(['schedule' => 'hourly', 'subnets' => 'x'] + $def)), 'unknown schedule');
 ok(pq_config_clean(['hour' => '99', 'history_keep' => '0'] + $def)['hour'] === 23, 'hour clamped');
+
+// update_cron only reads *.cron files in the plugin's flash folder
+ok(PQ_CRON === PQ_FLASH . '/pqcheck.cron', 'cron file is where update_cron looks');
 
 // cron follows the schedule, and turning it off removes the entry
 $cfg = pq_config_clean(['schedule' => 'weekly', 'hour' => 4, 'subnets' => '192.168.1.0/24'] + $def);
@@ -114,6 +116,27 @@ pq_scheduled($send);
 ok(count($sent) === 1 && str_contains($sent[0][1], 'tls://b:443'), 'one notification for the new finding');
 ok(pq_state()['last']['source'] === 'schedule', 'source recorded');
 ok(pq_safe('<img src=x onerror=1>$(id)') === 'img srcx onerror1id', 'notification text stripped');
+
+// one damaged or planted history file must not blank the whole list
+file_put_contents("$tmp/hist/pqcheck-20990101-000001.json", '{"results":[{"status":[1]},"x"],"time":[1]}');
+file_put_contents("$tmp/hist/pqcheck-20990101-000002.json", '{"results":"x"}');
+set_error_handler(function ($no, $msg) { global $failed; $failed++; echo "FAIL: warning: $msg\n"; return true; });
+try { $list = pq_history_list($hist); } catch (Throwable $e) { $list = []; ok(false, 'history list threw: ' . $e->getMessage()); }
+restore_error_handler();
+ok(count($list) >= 2 && $list[0]['id'] === '20990101-000001' && $list[0]['services'] === 0, 'bad entries dropped, good scans kept');
+
+// the endpoint itself, one process per request
+$api = function (string $method, string $op, string $body) use ($tmp): string {
+    $p = proc_open([PHP_BINARY, __DIR__ . '/api_run.php', $tmp, $method, $op, base64_encode($body)], [1 => ['pipe', 'w']], $pipes);
+    $out = stream_get_contents($pipes[1]);
+    proc_close($p);
+    return $out;
+};
+ok(str_contains($api('POST', 'scan', '{"targets":"crash"}'), 'ended unexpectedly'), 'backend dying mid-scan is reported');
+ok(substr_count($api('POST', 'scan', '{"targets":"bad"}'), '"error"') === 1, 'a refusal is a single JSON object');
+ok(str_contains($api('GET', 'scan', ''), 'wrong method'), 'scan needs POST');
+$before = file_get_contents(PQ_FLASH . '/config.json');
+ok(str_contains($api('POST', 'settings', 'not json'), 'bad request') && file_get_contents(PQ_FLASH . '/config.json') === $before, 'bad settings body changes nothing');
 
 // settings round trip
 pq_config_save(['schedule' => 'off', 'history_keep' => 5] + $def);

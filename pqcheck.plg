@@ -24,6 +24,7 @@
 
 <FILE Run="/bin/bash">
 <INLINE>
+find /boot/config/plugins/pqcheck -name '*.txz' ! -name 'pqcheck-&version;-x86_64-1.txz' -delete
 bash /usr/local/emhttp/plugins/pqcheck/scripts/install.sh
 </INLINE>
 </FILE>

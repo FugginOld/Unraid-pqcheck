@@ -25,5 +25,6 @@ node unraid/tests/js_test.js
 fails when that file changes so the copy is updated on purpose.
 
 - Test a pushed commit on a box with `unraid/dev-install.sh`.
-- Release: merge to `main`, push a date tag (`2026.12.08`), then put the md5 from
-  the release notes into `pqcheck.plg`.
+- Release: set the version in `pqcheck.plg` on `dev`, push the matching date tag
+  (`2026.12.08`), put the md5 from the release notes into `pqcheck.plg`, and only
+  then merge to `main`, which is where installed plugins look for updates.

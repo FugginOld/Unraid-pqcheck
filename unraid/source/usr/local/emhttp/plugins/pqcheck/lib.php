@@ -6,7 +6,8 @@
 defined('PQ_FLASH')       || define('PQ_FLASH', '/boot/config/plugins/pqcheck');
 defined('PQ_BIN')         || define('PQ_BIN', [__DIR__ . '/pqcheck-unraid']);
 defined('PQ_LOCK')        || define('PQ_LOCK', '/tmp/pqcheck.lock');
-defined('PQ_CRON')        || define('PQ_CRON', '/etc/cron.d/pqcheck');
+/* update_cron builds root's crontab from the *.cron files of installed plugins. */
+defined('PQ_CRON')        || define('PQ_CRON', PQ_FLASH . '/pqcheck.cron');
 defined('PQ_UPDATE_CRON') || define('PQ_UPDATE_CRON', '/usr/local/sbin/update_cron');
 defined('PQ_NOTIFY')      || define('PQ_NOTIFY', '/usr/local/emhttp/webGui/scripts/notify');
 
@@ -40,7 +41,8 @@ function pq_config_clean(array $in): array {
     $dir = rtrim(trim((string) $in['history_dir']), '/');
     /* Deep enough that the parent is a share, never /mnt/user itself. */
     if (!preg_match('~^/(mnt/[^/]+/[^/]+|boot/config/plugins/pqcheck)(/[^/\x00-\x1f]+)+$~D', $dir)
-        || preg_match('~/\.\.?(/|$)~', $dir)) {
+        || preg_match('~/\.\.?(/|$)~', $dir)
+        || strpbrk($dir, '*?[]{}') !== false) {   // the folder is globbed, then pruned
         throw new InvalidArgumentException('History folder must look like /mnt/user/appdata/pqcheck');
     }
     $cfg = [
@@ -219,10 +221,13 @@ function pq_history_save(array $record, array $cfg): bool {
 function pq_history_list(array $cfg): array {
     $out = [];
     foreach (pq_history_files($cfg) as $f) {
+        /* appdata is writable by containers: take nothing about a file on trust. */
         $r = pq_read_json($f);
-        if (!isset($r['results'])) continue;
-        $out[] = ['id' => substr(basename($f, '.json'), 8), 'time' => $r['time'], 'source' => $r['source'],
-                  'services' => count($r['results'])] + pq_score($r['results']);
+        if (!is_array($r['results'] ?? null)) continue;
+        $results = array_filter($r['results'], fn($x) => is_array($x) && is_string($x['status'] ?? null));
+        $text = fn($k) => is_string($r[$k] ?? null) ? $r[$k] : '';
+        $out[] = ['id' => substr(basename($f, '.json'), 8), 'time' => $text('time'), 'source' => $text('source'),
+                  'services' => count($results)] + pq_score($results);
     }
     return $out;
 }

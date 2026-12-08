@@ -4,6 +4,8 @@
 # Builds both binaries in a throwaway Go container. A reboot removes it all.
 set -euo pipefail
 SHA=${1:?commit sha}
+# The Go source is only as trustworthy as this: a branch name could move.
+[[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "need the full commit sha"; exit 1; }
 SUMS=$(readlink -f "${2:?checksum file}")
 P=${PQ_DEST:-/usr/local/emhttp/plugins/pqcheck}
 SRC=unraid/source/usr/local/emhttp/plugins/pqcheck
@@ -29,5 +31,9 @@ docker run --rm -v "$T:/src" -w /src -e CGO_ENABLED=0 "$IMAGE" sh -c "
 done
 (cd "$T/$SRC" && find . -type f -exec sha256sum {} +) > "$T/installed"
 (cd "$P" && sha256sum -c --quiet "$T/installed")
-[ -n "${PQ_DEST:-}" ] || bash "$P/scripts/install.sh"
+if [ -z "${PQ_DEST:-}" ]; then
+  # update_cron only reads schedules of plugins listed here (cleared by a reboot).
+  [ -e /var/log/plugins/pqcheck.plg ] || cp "$T/pqcheck.plg" /var/log/plugins/pqcheck.plg
+  bash "$P/scripts/install.sh"
+fi
 echo "INSTALLED $VER ($(wc -l < "$T/installed") files verified)"

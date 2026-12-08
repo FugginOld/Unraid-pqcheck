@@ -53,7 +53,7 @@ switch ($op) {
             if (!$started) {
                 http_response_code($status);
                 header('Content-Type: ' . ($status === 200 ? 'application/x-ndjson' : 'application/json'));
-                $started = true;
+                $started = $status;
             }
             echo $chunk;
             flush();
@@ -61,15 +61,17 @@ switch ($op) {
         }, $save);
         if (!$started) {
             pq_reply($res['status'], ['error' => $res['error']]);
-        } elseif ($res['status'] === 200 && !$res['aborted']) {
+        } elseif ($started === 200 && !$res['aborted']) {   // what was sent, not how it ended
             if ($res['record'] === null) echo json_encode(['error' => $res['error']]) . "\n";
             elseif ($save && $cfg['history']) echo json_encode(['type' => 'saved', 'ok' => $res['saved']]) . "\n";
         }
         break;
 
     case 'settings':
+        $req = json_decode($body, true);
+        if (!is_array($req)) { pq_reply(400, ['error' => 'bad request']); break; }   // not "reset to defaults"
         try {
-            pq_reply(200, pq_config_save((array) json_decode($body, true)));
+            pq_reply(200, pq_config_save($req));
         } catch (InvalidArgumentException $e) {
             pq_reply(400, ['error' => $e->getMessage()]);
         }
