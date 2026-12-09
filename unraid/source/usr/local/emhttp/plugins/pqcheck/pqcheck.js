@@ -25,6 +25,8 @@ root.querySelectorAll("[data-pq]").forEach(el => el.innerHTML = icon(el.dataset.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
 let results = [];          // finished, non-closed results
+let view = 0;              // changes when the table starts showing a different scan
+let wanted = 0;            // the latest saved scan asked for
 let fixes = [], notes = [];
 let filter = "all", query = "", fixSel = null;
 let sortKey = "host", sortDir = 1;
@@ -198,7 +200,7 @@ $("rows").addEventListener("click", (e) => {
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("err").textContent = "";
-  results = []; fixes = []; notes = []; fixSel = null; openKey = null; scanDone = false;
+  results = []; fixes = []; notes = []; fixSel = null; openKey = null; scanDone = false; view++;
   showFixFilter(); renderFixes(); render();
   $("score").innerHTML = `<span style="color:var(--dim)">–</span><small>post-quantum</small>`; $("barfill").style.width = "0"; $("bar").classList.remove("has");
   $("counts").innerHTML = `<span class="muted">Scanning…</span>`;
@@ -257,11 +259,13 @@ $("rows").addEventListener("submit", async (e) => {
   if (!name) return;
   const old = results.find(r => key(r) === form.dataset.k); if (!old) return;
   const btn = form.querySelector("button"); btn.disabled = true; btn.textContent = "Checking…";
+  const asked = view;
   const host = old.host.includes(":") ? `[${old.host}]` : old.host;
   try {
     const resp = await api("scan", { subnets: "", targets: `https://${host}:${old.port}?sni=${encodeURIComponent(name)}`, retry: true });
     if (!resp.ok) { const j = await resp.json().catch(() => ({})); throw new Error(j.error || ("HTTP " + resp.status)); }
     const text = await resp.text();
+    if (asked !== view) return;
     for (const line of text.split("\n")) {
       if (!line.trim()) continue;
       const ev = JSON.parse(line);
@@ -284,9 +288,10 @@ $("rows").addEventListener("submit", async (e) => {
 
 // Recompute the fix list after a retry by asking the server, which owns the advice.
 async function refreshFixes() {
+  const asked = view;
   try {
     const resp = await api("fixes", results);
-    if (resp.ok) { const j = await resp.json(); fixes = j.fixes || []; notes = j.notes || []; }
+    if (resp.ok) { const j = await resp.json(); if (asked !== view) return; fixes = j.fixes || []; notes = j.notes || []; }
   } catch (_) {}
   renderFixes();
 }
@@ -352,10 +357,12 @@ async function loadHistory(showLatest) {
 }
 async function show(id) {
   if (controller) return;
+  const mine = ++wanted;
   const resp = await api("record&id=" + encodeURIComponent(id));
   if (!resp.ok) return;
   const rec = await resp.json();
-  if (controller) return;   // a scan started while this was loading
+  if (controller || mine !== wanted) return;   // a scan or another click got there first
+  view++;
   results = rec.results || []; fixes = rec.fixes || []; notes = rec.notes || [];
   scanDone = true; fixSel = null; openKey = null;
   $("progress").style.display = "none"; $("progtext").style.display = "block";
@@ -369,11 +376,15 @@ $("history").addEventListener("keydown", (e) => { if (e.key === "Enter") e.targe
 // ---------- start ----------
 render(); renderFixes();
 (async () => {
-  const resp = await api("info");
-  if (!resp.ok) { $("err").textContent = "The pqcheck backend did not answer. Reinstall the plugin."; return; }
-  meta = await resp.json();
-  $("ver").textContent = meta.version || "";
-  if (meta.subnets && meta.subnets.length && !$("subnets").value) $("subnets").value = meta.subnets[0];
-  await loadHistory(true);
+  try {
+    const resp = await api("info");
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    meta = await resp.json();
+    $("ver").textContent = meta.version || "";
+    if (meta.subnets && meta.subnets.length && !$("subnets").value) $("subnets").value = meta.subnets[0];
+    await loadHistory(true);
+  } catch (_) {
+    $("err").textContent = "The pqcheck backend did not answer. Reload the page, or reinstall the plugin.";
+  }
 })();
 })();

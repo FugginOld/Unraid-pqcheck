@@ -75,7 +75,35 @@ setTimeout(() => {
     setTimeout(() => {
       assert.deepStrictEqual(sent, { subnets: "", targets: "https://10.0.0.9:443?sni=app.lan", retry: true });
       assert.ok(el("pq-rows").innerHTML.includes("app.lan") && rows() === 2, "row replaced with the re-check");
-      console.log("js: all passed");
+      lateReplies().then(() => console.log("js: all passed"));
     }, 50);
   }, 50);
 }, 50);
+
+// Replies that arrive after the table has moved on must not change it.
+async function lateReplies() {
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+  const scan = (name) => ({ time: "2026-01-01T00:00:00Z", fixes: [], results: [{ target: name, host: name, protocol: "tls", port: 443, status: "PQ" }] });
+  const open = (id) => el("pq-history").on.click({ target: { closest: () => ({ dataset: { id } }) } });
+  const held = {};
+  global.fetch = (url) => new Promise((done) => {
+    const id = (url.match(/id=(\w+)/) || [])[1] || "retry";
+    held[id] = () => done({ ok: true, json: async () => scan(id), text: async () => JSON.stringify({ type: "result", result: scan("stale-retry").results[0] }) + "\n" });
+  });
+  const shows = () => el("pq-rows").innerHTML;
+
+  open("older"); open("newer");
+  held.newer(); await tick(); held.older(); await tick();
+  assert.ok(shows().includes("newer") && !shows().includes("older"), "the last click wins");
+
+  const form = { dataset: { k: "newer" }, querySelector: (s) => (s === "input" ? { value: "app.lan" } : {}) };
+  el("pq-rows").on.submit({ target: { closest: () => form }, preventDefault() {} });
+  open("another"); held.another(); await tick(); held.retry(); await tick();
+  assert.ok(!shows().includes("stale-retry"), "a late Try stays out of another scan");
+
+  global.fetch = async () => { throw new TypeError("Failed to fetch"); };
+  el("pq-err").textContent = "";
+  new Function(script)();
+  await tick();
+  assert.ok(el("pq-err").textContent.includes("did not answer"), "unreachable backend is reported at load");
+}
