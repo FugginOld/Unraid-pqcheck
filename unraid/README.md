@@ -32,7 +32,8 @@ Work happens on `dev`.
 2. Merge `dev` into `main` and push.
 3. `git tag YYYY.MM.DD && git push origin YYYY.MM.DD` on that commit.
 
-The workflow tests, builds the package, writes the version and md5 into
+The workflow tests, builds the package, checks the binaries were built from a clean checkout
+of the tag, writes the version and sha256 into
 `pqcheck.plg` on `main` and publishes the release. Installed plugins read that
 file, so its commit is what ships. Date tags keep the `v*`
 binary-release workflow from running.
