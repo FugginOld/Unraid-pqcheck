@@ -1,4 +1,4 @@
-# pqcheck for Unraid
+# Unraid-pqcheck
 
 [![Plugin](https://github.com/FugginOld/Unraid-pqcheck/actions/workflows/plugin.yml/badge.svg)](https://github.com/FugginOld/Unraid-pqcheck/actions/workflows/plugin.yml)
 [![Release](https://img.shields.io/github/v/release/FugginOld/Unraid-pqcheck)](https://github.com/FugginOld/Unraid-pqcheck/releases/latest)
@@ -44,7 +44,7 @@ Open **Tools → Post-Quantum Check**. The subnet of your server is filled in; p
 | `host:port` | Port 22 is SSH, any other port is TLS |
 | `host` | Both SSH on 22 and TLS on 443; closed ports are skipped |
 
-**Tailscale and NetBird:** paste the output of `tailscale status` or `netbird status -d` into Extra targets as it is. pqcheck picks out every device's mesh address. Your Unraid server has to be on the mesh itself.
+**Tailscale and NetBird:** paste the output of `tailscale status` or `netbird status -d` into Extra targets as it is. Unraid-pqcheck picks out every device's mesh address. Your Unraid server has to be on the mesh itself.
 
 **Reverse proxies** (Nginx Proxy Manager, Traefik, Caddy) only answer for the hostnames they serve, so a bare IP shows "server requires a hostname". Type one of its hostnames into the **Try** box on that row.
 
@@ -83,7 +83,7 @@ pqcheck --scan 192.168.1.0/24 --json         # machine-readable
 | **◐ PQ (non-NIST)** | Post-quantum, but not NIST-standardized (SSH's `sntrup761`, OpenSSH 9.0–9.8) | Fine for harvest-now-decrypt-later. ML-KEM arrives with OpenSSH 9.9+ |
 | **▲ PQ (draft)** | Only pre-standard Kyber, which clients have dropped | Update the server |
 | **✘ Classical** | Recorded traffic could be decrypted by a future quantum computer | Upgrade, or follow the hint under "What to fix" |
-| **! Error** | pqcheck couldn't finish (wrong port, plain HTTP, firewall) | See the details column |
+| **! Error** | Unraid-pqcheck couldn't finish (wrong port, plain HTTP, firewall) | See the details column |
 
 The **Key exchange** column is what a current client (OpenSSH 10, or a current browser) would actually negotiate. If a server supports ML-KEM but is set to prefer a classical group, it is reported as Classical with a hint, because that is what clients really get.
 
