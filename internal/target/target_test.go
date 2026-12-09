@@ -63,9 +63,9 @@ func TestScan(t *testing.T) {
 	}
 }
 
-const tailscaleOut = `100.101.102.103  laptop        evan@        linux   -
-100.88.1.20      nas           evan@        linux   active; direct 192.168.1.5:41641, tx 1234 rx 5678
-100.70.9.9       phone         evan@        iOS     offline
+const tailscaleOut = `100.101.102.103  laptop        user@        linux   -
+100.88.1.20      nas           user@        linux   active; direct 192.168.1.5:41641, tx 1234 rx 5678
+100.70.9.9       phone         user@        iOS     offline
 # Health check:
 #     - some warning
 `

@@ -1,6 +1,6 @@
 # pqcheck as an Unraid plugin: design
 
-Status: approved 2026-12-08, with history, scheduled scans, settings, a Dashboard
+Status: built and tested on an Unraid server. Approved 2026-12-08, with history, scheduled scans, settings, a Dashboard
 tile, the `pqcheck` command and a Community Apps listing added to the first test build.
 
 ## Intent
@@ -11,14 +11,13 @@ normal plugin, with no container, port or access code.
 
 ## Goals
 
-- A **Tools → Post-Quantum Check** page matching the approved mockup, correct in
+- A **Tools → Post-Quantum Check** page matching the approved design, correct in
   the white, black, gray and azure themes.
 - Everything the web UI does today: sweep, extra targets (including pasted
   `tailscale status` / `netbird status -d`), live results, Stop, filter, search,
   sort, row details, hostname retry, score, what to fix, CSV/JSON export.
-- No edits to upstream code. This is a fork, so the
-  plugin is added in new files. Only the user-facing documents were rewritten for
-  Unraid, at release time.
+- The plugin is added in new files, leaving the scanner code as it was. At release
+  time the documents were rewritten for Unraid and the Go module path renamed.
 
 ## Non-goals
 
@@ -69,8 +68,8 @@ once, DNS lookups on.
 - It releases the PHP session lock and disables response buffering.
 
 **Page.** A `.page` file with its own CSS and JS, all CSS scoped to one wrapper
-and colored from Unraid theme variables. The CSS follows the approved
-mockup, with secondary text made brighter for gray and azure. The JS is a copy of the script in `internal/web/index.html`, changed
+and colored from Unraid theme variables. The CSS follows the design
+the user approved, with secondary text made brighter for gray and azure. The JS is a copy of the script in `internal/web/index.html`, changed
 only where it talks to the server and where the throwaway-session controls were.
 
 **Untrusted text.** Banners, certificate names and hostnames come from scanned
@@ -108,8 +107,8 @@ once a release exists.
 
 - `pqcheck.plg` at the repo root, installing a `.txz` of
   `/usr/local/emhttp/plugins/pqcheck/` with a static linux/amd64 binary.
-- Date versions and tags (`2026.12.08`). They don't match upstream's `v*`
-  release workflow, which would try to publish upstream's container.
+- Date versions and tags (`2026.12.08`). They don't match the `v*`
+  release workflow, which would publish binaries and a container.
 - A new workflow builds the package for date tags.
 - `.gitattributes` keeps Unraid files LF.
 - Work stays on `dev`; `main` only receives releases.
@@ -117,7 +116,7 @@ once a release exists.
 ## Testing
 
 - Go and PHP tests run here. Each new check is shown to fail before it passes.
-- A test fails when upstream's `index.html` changes, so the copied script is
+- A test fails when `internal/web/index.html` changes, so the copied script is
   re-synced on purpose rather than drifting.
 - On the Unraid box, one step at a time: the binary scans; the page renders;
   a request without a login is refused; results arrive live, not all at the end;

@@ -1,12 +1,12 @@
 // node unraid/tests/js_test.js
 // Renders a hostile saved scan through the page script with a stub DOM, and
-// pins the upstream page the script was copied from.
+// pins the web UI page the script was copied from.
 const fs = require("fs"), path = require("path"), assert = require("assert"), crypto = require("crypto");
 const repo = path.join(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(repo, f), "utf8").replace(/\r\n/g, "\n");
 
-const UPSTREAM = "c65e4426bbd372f7e868890afe88a690fc4f1db493504fc1fc0041cdda07ed5a";
-assert.strictEqual(crypto.createHash("sha256").update(read("internal/web/index.html")).digest("hex"), UPSTREAM,
+const SOURCE_HASH = "c65e4426bbd372f7e868890afe88a690fc4f1db493504fc1fc0041cdda07ed5a";
+assert.strictEqual(crypto.createHash("sha256").update(read("internal/web/index.html")).digest("hex"), SOURCE_HASH,
   "internal/web/index.html changed: port the change to pqcheck.js, then update this hash");
 
 // Unraid's default-fonts.css draws a Docker whale in front of every [data-icon].
