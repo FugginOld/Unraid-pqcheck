@@ -200,7 +200,7 @@ $("rows").addEventListener("click", (e) => {
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("err").textContent = "";
-  results = []; fixes = []; notes = []; fixSel = null; openKey = null; scanDone = false; view++;
+  results = []; fixes = []; notes = []; fixSel = null; openKey = null; scanDone = false; view++; wanted++;   // also drops a saved scan still loading
   showFixFilter(); renderFixes(); render();
   $("score").innerHTML = `<span style="color:var(--dim)">–</span><small>post-quantum</small>`; $("barfill").style.width = "0"; $("bar").classList.remove("has");
   $("counts").innerHTML = `<span class="muted">Scanning…</span>`;

@@ -87,8 +87,11 @@ async function lateReplies() {
   const open = (id) => el("pq-history").on.click({ target: { closest: () => ({ dataset: { id } }) } });
   const held = {};
   global.fetch = (url) => new Promise((done) => {
-    const id = (url.match(/id=(\w+)/) || [])[1] || "retry";
-    held[id] = () => done({ ok: true, json: async () => scan(id), text: async () => JSON.stringify({ type: "result", result: scan("stale-retry").results[0] }) + "\n" });
+    const id = (url.match(/id=(\w+)/) || url.match(/op=(\w+)/))[1];
+    const line = (name) => JSON.stringify({ type: "result", done: 1, total: 1, result: scan(name).results[0] }) + "\n";
+    const chunks = [new TextEncoder().encode(line("fresh"))];   // what a new scan streams
+    held[id] = () => done({ ok: true, json: async () => scan(id), text: async () => line("stale-retry"),
+      body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift() } : { done: true }) }) } });
   });
   const shows = () => el("pq-rows").innerHTML;
 
@@ -98,8 +101,13 @@ async function lateReplies() {
 
   const form = { dataset: { k: "newer" }, querySelector: (s) => (s === "input" ? { value: "app.lan" } : {}) };
   el("pq-rows").on.submit({ target: { closest: () => form }, preventDefault() {} });
-  open("another"); held.another(); await tick(); held.retry(); await tick();
+  open("another"); held.another(); await tick(); held.scan(); await tick(); held.fixes?.(); await tick();
   assert.ok(!shows().includes("stale-retry"), "a late Try stays out of another scan");
+
+  open("slow");
+  el("pq-form").on.submit({ preventDefault() {} }); held.scan(); await tick();   // a new scan runs to the end
+  held.slow(); await tick();
+  assert.ok(shows().includes("fresh") && !shows().includes("slow"), "a late saved scan does not replace a newer one");
 
   global.fetch = async () => { throw new TypeError("Failed to fetch"); };
   el("pq-err").textContent = "";
