@@ -26,7 +26,7 @@ const alg = { name: X, class: X };
 const record = { time: "2026-01-01T00:00:00Z", notes: [X], fixes: [{ status: X, advice: X, targets: { length: X, includes: () => true } }],
   results: [{ target: "t", host: X, hostname: X, address: X, protocol: X, port: X, status: X, software: X, duration: X, note: X,
     error: "", negotiated: alg, offered: [alg], host_keys: [alg], certificate: alg }] };
-const replies = { info: { version: X, subnets: [X] }, history: { enabled: true, available: true, scans: [{ id: X, time: X, source: X, pct: X, services: X }] }, record };
+const replies = { info: { version: X, subnets: [X] }, history: { enabled: true, available: true, scans: [{ id: X, time: X, source: X, pct: X, services: X, scope: "scope-" + X }] }, record };
 global.fetch = async (url) => ({ ok: true, json: async () => replies[url.match(/op=(\w+)/)[1]] });
 
 new Function(read("unraid/source/usr/local/emhttp/plugins/pqcheck/pqcheck.js"))();
@@ -36,6 +36,7 @@ setTimeout(() => {
   el("pq-rows").on.click({ target: { closest: (s) => (s === "tr.row" ? { dataset: { k: "t" } } : null) } });
   assert.ok(el("pq-rows").innerHTML.includes("Key-exchange groups"), "detail row rendered");
   assert.ok(el("pq-history").innerHTML.includes("data-id"), "history rendered");
+  assert.ok(el("pq-history").innerHTML.includes("scope-&quot;"), "scope shown, escaped");
   assert.ok(el("pq-fixes").innerHTML.includes("service"), "fixes rendered");
   for (const e of Object.values(els)) assert.ok(!e.innerHTML.includes("<img"), "unescaped markup in " + e.id + ": " + e.innerHTML.slice(0, 300));
   console.log("js: all passed");

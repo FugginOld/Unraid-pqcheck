@@ -162,6 +162,8 @@ function pq_scan(array $req, string $source, array $cfg, ?callable $emit = null,
     if ($done !== null && !$run['aborted']) {
         $res['record'] = [
             'time' => date('c'), 'source' => $source, 'total' => $done['total'] ?? 0,
+            // What was covered. Only whether there were extra targets: pasted mesh status can be long.
+            'subnets' => trim((string) ($req['subnets'] ?? '')), 'extra' => trim((string) ($req['targets'] ?? '')) !== '',
             'elapsed_ms' => $done['elapsed_ms'] ?? 0, 'results' => $results,
             'fixes' => $done['fixes'] ?? [], 'notes' => $done['notes'] ?? [],
         ];
@@ -218,6 +220,12 @@ function pq_history_save(array $record, array $cfg): bool {
     return true;
 }
 
+function pq_scope(array $record): string {
+    $subnets = is_string($record['subnets'] ?? null) ? implode(', ', preg_split('/[\s,]+/', $record['subnets'], -1, PREG_SPLIT_NO_EMPTY)) : '';
+    if (($record['extra'] ?? null) !== true) return $subnets;
+    return $subnets === '' ? 'extra targets only' : "$subnets + extra targets";
+}
+
 function pq_history_list(array $cfg): array {
     $out = [];
     foreach (pq_history_files($cfg) as $f) {
@@ -227,7 +235,7 @@ function pq_history_list(array $cfg): array {
         $results = array_filter($r['results'], fn($x) => is_array($x) && is_string($x['status'] ?? null));
         $text = fn($k) => is_string($r[$k] ?? null) ? $r[$k] : '';
         $out[] = ['id' => substr(basename($f, '.json'), 8), 'time' => $text('time'), 'source' => $text('source'),
-                  'services' => count($results)] + pq_score($results);
+                  'services' => count($results), 'scope' => pq_scope($r)] + pq_score($results);
     }
     return $out;
 }

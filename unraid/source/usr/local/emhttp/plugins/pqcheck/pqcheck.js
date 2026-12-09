@@ -346,6 +346,7 @@ async function loadHistory(showLatest) {
     : j.scans.length ? "" : "Finished scans are listed here.";
   $("history").innerHTML = j.scans.map(s => `<div class="fix" data-id="${esc(s.id)}" tabindex="0" role="button"><div>
     <div class="t">${esc(new Date(s.time).toLocaleString())}${s.source === "schedule" ? " · scheduled" : ""}</div>
+    ${s.scope ? `<div class="c">${esc(s.scope)}</div>` : ""}
     <div class="c">${s.pct === null ? "–" : esc(s.pct) + "%"} post-quantum · ${esc(s.services)} service${s.services === 1 ? "" : "s"}</div></div></div>`).join("");
   if (showLatest && j.scans.length && !results.length) show(j.scans[0].id);
 }

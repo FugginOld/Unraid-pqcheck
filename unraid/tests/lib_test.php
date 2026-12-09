@@ -72,6 +72,19 @@ file_put_contents("$tmp/hist/keep.txt", 'mine');
 pq_history_clear($hist);
 ok(pq_history_list($hist) === [] && is_file("$tmp/hist/keep.txt"), 'clear removes only our files');
 
+// each entry says what the scan covered
+foreach ([[['subnets' => "192.168.1.0/24,192.168.2.0/24", 'targets' => 'ok'], '192.168.1.0/24, 192.168.2.0/24 + extra targets'],
+          [['subnets' => ' 192.168.1.0/24 '], '192.168.1.0/24'],
+          [['targets' => 'ok'], 'extra targets only']] as [$req, $want]) {
+    pq_history_clear($hist);
+    pq_scan($req, 'manual', $hist);
+    ok((pq_history_list($hist)[0]['scope'] ?? null) === $want, "scope '$want'");
+}
+pq_history_clear($hist);
+file_put_contents("$tmp/hist/pqcheck-20200101-000000.json", '{"results":[],"subnets":["x"],"extra":"yes"}');
+ok((pq_history_list($hist)[0]['scope'] ?? null) === '', 'older or damaged entry has no scope');
+pq_history_clear($hist);
+
 // a retry (save=false) leaves history and summary alone
 unlink(PQ_FLASH . '/last.json');
 pq_scan(['targets' => 'ok'], 'manual', $hist, null, false);
