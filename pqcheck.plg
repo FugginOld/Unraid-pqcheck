@@ -5,7 +5,7 @@
 <!ENTITY version   "2026.12.08">
 <!ENTITY launch    "Tools/PostQuantumCheck">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/FugginOld/Unraid-pqcheck/main/pqcheck.plg">
-<!ENTITY md5       "00000000000000000000000000000000">
+<!ENTITY md5       "c25308545d2906898f8c81804eb57d90">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="lock" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
