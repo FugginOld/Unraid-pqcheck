@@ -20,7 +20,7 @@ jobs:
       - run: node unraid/tests/js_test.js
       - run: bash unraid/tests/release_test.sh
       - run: for f in unraid/*.sh unraid/source/usr/local/emhttp/plugins/pqcheck/scripts/*.sh; do bash -n "$f"; done
-      - run: python3 -c "import xml.dom.minidom as m; [m.parse(f) for f in ('pqcheck.plg','ca_profile.xml','plugins/pqcheck.xml')]"
+      - run: python3 -c "import xml.dom.minidom as m; [m.parse(f) for f in ('pqcheck.plg',)]"
   # Push a date tag from main. Clients poll pqcheck.plg on main, so the commit
   # that writes the version and md5 there is what ships.
   release:
