@@ -171,7 +171,7 @@ function showFixFilter() {
   const el = $("fixfilter");
   if (!fixSel) { el.style.display = "none"; return; }
   el.style.display = "block";
-  el.innerHTML = `Showing services for: <b>${esc(fixSel.advice)}</b><button class="btn" style="padding:3px 10px;font-size:12px" id="clearfix">Clear</button>`;
+  el.innerHTML = `Showing services for: <b>${esc(fixSel.advice)}</b><button class="btn" style="padding:3px 10px;font-size:12px" id="pq-clearfix">Clear</button>`;
   $("clearfix").onclick = () => { fixSel = null; showFixFilter(); renderFixes(); render(); };
 }
 

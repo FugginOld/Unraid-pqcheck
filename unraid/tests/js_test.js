@@ -13,13 +13,24 @@ assert.strictEqual(crypto.createHash("sha256").update(read("internal/web/index.h
 for (const f of ["pqcheck.js", "PostQuantumCheck.page"])
   assert.ok(!/data-icon|dataset\.icon/.test(read("unraid/source/usr/local/emhttp/plugins/pqcheck/" + f)), f + " uses data-icon");
 
+// Every $("name") must have a matching element, in the page or in markup the script writes.
+const page = read("unraid/source/usr/local/emhttp/plugins/pqcheck/PostQuantumCheck.page");
+const script = read("unraid/source/usr/local/emhttp/plugins/pqcheck/pqcheck.js");
+for (const [, id] of script.matchAll(/\$\("([\w-]+)"\)/g))
+  assert.ok((page + script).includes(`id="pq-${id}"`), `$("${id}") has no element with id="pq-${id}"`);
+
 const els = {};
 function el(id) {
   return els[id] ||= { id, innerHTML: "", textContent: "", value: "", disabled: false, dataset: { csrf: "t" }, style: {},
     classList: { add() {}, remove() {}, toggle() {} }, firstElementChild: { style: {} }, on: {},
-    addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => el("sub") };
+    addEventListener(t, f) { this.on[t] = f; }, querySelector: () => el("sub"),
+    querySelectorAll(sel) {   // just enough for the "What to fix" items
+      return sel === ".fix" ? (this.items = [...this.innerHTML.matchAll(/data-i="(\d+)"/g)].map((m) => ({ dataset: { i: m[1] } }))) : [];
+    } };
 }
-global.document = { getElementById: el };
+// null for IDs nothing has declared, as a browser would answer.
+const known = (id) => id === "pq" || page.includes(`id="${id}"`) || Object.values(els).some((e) => e.innerHTML.includes(`id="${id}"`));
+global.document = { getElementById: (id) => (known(id) ? el(id) : null) };
 
 const X = `"><img src=x onerror=alert(1)>`;
 const alg = { name: X, class: X };
@@ -39,5 +50,32 @@ setTimeout(() => {
   assert.ok(el("pq-history").innerHTML.includes("scope-&quot;"), "scope shown, escaped");
   assert.ok(el("pq-fixes").innerHTML.includes("service"), "fixes rendered");
   for (const e of Object.values(els)) assert.ok(!e.innerHTML.includes("<img"), "unescaped markup in " + e.id + ": " + e.innerHTML.slice(0, 300));
-  console.log("js: all passed");
+  // "What to fix": clicking an item filters the table, Clear undoes it.
+  record.results.push({ target: "u", host: "10.0.0.9", protocol: "tls", port: 443, status: "CLASSICAL" });
+  record.fixes = [{ status: "CLASSICAL", advice: "upgrade it", targets: ["10.0.0.9:443"] }];
+  el("pq-history").on.click({ target: { closest: () => ({ dataset: { id: "1" } }) } });
+  setTimeout(() => {
+    const rows = () => (el("pq-rows").innerHTML.match(/class="row/g) || []).length;
+    assert.strictEqual(rows(), 2, "both rows before filtering");
+    el("pq-fixes").items[0].onclick();
+    assert.strictEqual(rows(), 1, "table filtered to the chosen fix");
+    el("pq-clearfix").onclick();
+    assert.strictEqual(rows(), 2, "Clear shows everything again");
+    assert.strictEqual(el("pq-fixfilter").style.display, "none", "filter bar hidden");
+
+    // "Try" a hostname: one unsaved re-check of that service, replacing its row.
+    let sent;
+    global.fetch = async (url, o) => {
+      if (url.includes("op=fixes")) return { ok: true, json: async () => ({ fixes: [] }) };
+      sent = JSON.parse(o.body.get("body"));
+      return { ok: true, text: async () => JSON.stringify({ type: "result", result: { target: "v", host: "10.0.0.9", protocol: "tls", port: 443, status: "PQ" } }) + "\n" };
+    };
+    const form = { dataset: { k: "u" }, querySelector: (s) => (s === "input" ? { value: "https://app.lan/x" } : {}) };
+    el("pq-rows").on.submit({ target: { closest: () => form }, preventDefault() {} });
+    setTimeout(() => {
+      assert.deepStrictEqual(sent, { subnets: "", targets: "https://10.0.0.9:443?sni=app.lan", retry: true });
+      assert.ok(el("pq-rows").innerHTML.includes("app.lan") && rows() === 2, "row replaced with the re-check");
+      console.log("js: all passed");
+    }, 50);
+  }, 50);
 }, 50);
