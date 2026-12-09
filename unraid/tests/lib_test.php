@@ -19,6 +19,23 @@ function throws(callable $f): bool {
 }
 function r(string $target, string $status): array { return ['target' => $target, 'status' => $status]; }
 
+// A planted legacy staging symlink must not redirect a privileged write.
+file_put_contents("$tmp/victim", 'keep');
+symlink("$tmp/victim", "$tmp/flash/atomic.json.tmp");
+ok(pq_write("$tmp/flash/atomic.json", 'replacement'), 'atomic write succeeds');
+ok(file_get_contents("$tmp/victim") === 'keep', 'staging symlink target is unchanged');
+ok(is_link("$tmp/flash/atomic.json.tmp"), 'unowned staging symlink is untouched');
+ok(file_get_contents("$tmp/flash/atomic.json") === 'replacement', 'destination receives data');
+clearstatcache(true, "$tmp/flash/atomic.json");
+ok((fileperms("$tmp/flash/atomic.json") & 0777) === 0600, 'temporary data stays private');
+mkdir("$tmp/flash/not-a-file");
+ok(!pq_write("$tmp/flash/not-a-file", 'data'), 'failed rename returns false');
+ok(glob("$tmp/flash/.pqcheck-*") === [], 'reserved siblings are cleaned on success and failure');
+unlink("$tmp/flash/atomic.json.tmp");
+unlink("$tmp/flash/atomic.json");
+unlink("$tmp/victim");
+rmdir("$tmp/flash/not-a-file");
+
 // score: errors are not counted as checked
 $s = pq_score([r('a', 'PQ'), r('b', 'PQ-NONSTD'), r('c', 'CLASSICAL'), r('d', 'ERROR')]);
 ok($s['pct'] === 66 && $s['checked'] === 3 && $s['pq'] === 2, 'score 2 of 3');

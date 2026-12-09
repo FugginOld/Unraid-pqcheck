@@ -26,8 +26,28 @@ function pq_read_json(string $path): array {
 function pq_write(string $path, string $data): bool {
     $dir = dirname($path);
     if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return false;
-    $tmp = $path . '.tmp';
-    return @file_put_contents($tmp, $data) === strlen($data) && @rename($tmp, $path);
+    // Reserve a random sibling exclusively; never follow a planted .tmp symlink.
+    try { $tmp = $dir . '/.pqcheck-' . bin2hex(random_bytes(16)); }
+    catch (Throwable $e) { return false; }
+    $mask = umask(0077);
+    try { $h = @fopen($tmp, 'xb'); }
+    finally { umask($mask); }
+    if ($h === false) return false;
+    try {
+        $offset = 0;
+        while ($offset < strlen($data)) {
+            $written = fwrite($h, substr($data, $offset));
+            if ($written === false || $written === 0) return false;
+            $offset += $written;
+        }
+        if (!fflush($h)) return false;
+        fclose($h);
+        $h = null;
+        return @rename($tmp, $path);
+    } finally {
+        if (is_resource($h)) fclose($h);
+        if (file_exists($tmp) || is_link($tmp)) @unlink($tmp);
+    }
 }
 
 /* ---------- config ---------- */
@@ -101,9 +121,14 @@ function pq_cron_apply(array $cfg): void {
 function pq_run(string $op, string $input, callable $emit): array {
     $in  = tempnam(sys_get_temp_dir(), 'pqi');
     $out = tempnam(sys_get_temp_dir(), 'pqo');
-    file_put_contents($in, $input);
+    $err = tempnam(sys_get_temp_dir(), 'pqe');
+    if ($in === false || $out === false || $err === false
+        || file_put_contents($in, $input) !== strlen($input)) {
+        foreach ([$in, $out, $err] as $f) if ($f !== false) @unlink($f);
+        return ['status' => 500, 'aborted' => false];
+    }
     $proc = proc_open(array_merge(PQ_BIN, [$op]),
-        [0 => ['file', $in, 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $out . 'e', 'w']], $pipes);
+        [0 => ['file', $in, 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']], $pipes);
     $status = 0; $aborted = false;
     if (is_resource($proc)) {
         $h = fopen($out, 'rb');
@@ -132,7 +157,7 @@ function pq_run(string $op, string $input, callable $emit): array {
         if ($aborted) proc_terminate($proc);
         proc_close($proc);
     }
-    foreach ([$in, $out, $out . 'e'] as $f) @unlink($f);
+    foreach ([$in, $out, $err] as $f) @unlink($f);
     return ['status' => $status ?: 500, 'aborted' => $aborted];
 }
 
