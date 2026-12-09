@@ -5,7 +5,7 @@
 <!ENTITY version   "2026.12.08">
 <!ENTITY launch    "Tools/PostQuantumCheck">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/FugginOld/Unraid-pqcheck/main/pqcheck.plg">
-<!ENTITY md5       "c25308545d2906898f8c81804eb57d90">
+<!ENTITY sha256    "e890bc4680719b8a220d2868dd012a99ab54208886f85d2df2c81e7b090f1ebb">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="lock" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
@@ -16,10 +16,10 @@
   notifications, a Dashboard tile and the pqcheck command.
 </CHANGES>
 
-<!-- version and md5 above are written by .github/workflows/plugin.yml at release. -->
+<!-- version and sha256 above are written by .github/workflows/plugin.yml at release. -->
 <FILE Name="/boot/config/plugins/pqcheck/pqcheck-&version;-x86_64-1.txz" Run="upgradepkg --install-new">
 <URL>https://github.com/FugginOld/Unraid-pqcheck/releases/download/&version;/pqcheck-&version;-x86_64-1.txz</URL>
-<MD5>&md5;</MD5>
+<SHA256>&sha256;</SHA256>
 </FILE>
 
 <FILE Run="/bin/bash">
