@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/serversathome/pqcheck/internal/probe"
+	"github.com/FugginOld/Unraid-pqcheck/internal/probe"
 )
 
 func TestSortNumericIPs(t *testing.T) {

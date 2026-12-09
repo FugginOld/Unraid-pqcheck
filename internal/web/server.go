@@ -21,11 +21,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/probe"
-	"github.com/serversathome/pqcheck/internal/report"
-	"github.com/serversathome/pqcheck/internal/rules"
-	"github.com/serversathome/pqcheck/internal/scan"
-	"github.com/serversathome/pqcheck/internal/target"
+	"github.com/FugginOld/Unraid-pqcheck/internal/probe"
+	"github.com/FugginOld/Unraid-pqcheck/internal/report"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/scan"
+	"github.com/FugginOld/Unraid-pqcheck/internal/target"
 )
 
 //go:embed index.html

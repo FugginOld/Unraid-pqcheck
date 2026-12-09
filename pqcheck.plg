@@ -16,7 +16,7 @@
   notifications, a Dashboard tile and the pqcheck command.
 </CHANGES>
 
-<!-- md5 above is set from the release build's output before this file reaches main. -->
+<!-- version and md5 above are written by .github/workflows/plugin.yml at release. -->
 <FILE Name="/boot/config/plugins/pqcheck/pqcheck-&version;-x86_64-1.txz" Run="upgradepkg --install-new">
 <URL>https://github.com/FugginOld/Unraid-pqcheck/releases/download/&version;/pqcheck-&version;-x86_64-1.txz</URL>
 <MD5>&md5;</MD5>

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
 )
 
 func testRules(t *testing.T) *rules.Rules {

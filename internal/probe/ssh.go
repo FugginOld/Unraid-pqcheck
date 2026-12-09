@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
 )
 
 const clientBanner = "SSH-2.0-pqcheck\r\n"

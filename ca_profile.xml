@@ -4,8 +4,6 @@
 Maintainer of the **pqcheck** Unraid plugin: see which SSH and TLS services on
 your network use post-quantum key exchange.
 
-A fork of serversathome/pqcheck that adds the Unraid webGui integration.
-
 Support: [GitHub issues](https://github.com/FugginOld/Unraid-pqcheck/issues)
   </Profile>
   <Icon>https://raw.githubusercontent.com/FugginOld/Unraid-pqcheck/main/icon.png</Icon>

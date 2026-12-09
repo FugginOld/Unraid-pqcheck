@@ -10,8 +10,8 @@ body:
     id: version
     attributes:
       label: pqcheck version
-      description: Output of `pqcheck --version`, or the version shown at the top of the web UI.
-      placeholder: v0.3.4
+      description: The version shown at the top of the scanner page.
+      placeholder: 2026.12.08
     validations:
       required: true
   - type: dropdown
@@ -19,10 +19,9 @@ body:
     attributes:
       label: How did you run it?
       options:
-        - Web UI (pqcheck serve) in Docker
-        - Web UI (pqcheck serve) from a binary or go install
-        - Command line in Docker
-        - Command line from a binary or go install
+        - Scanner page (Tools > Post-Quantum Check)
+        - Scheduled scan
+        - pqcheck command in the Unraid terminal
     validations:
       required: true
   - type: textarea

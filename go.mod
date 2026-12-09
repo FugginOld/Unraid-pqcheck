@@ -1,3 +1,3 @@
-module github.com/serversathome/pqcheck
+module github.com/FugginOld/Unraid-pqcheck
 
 go 1.24

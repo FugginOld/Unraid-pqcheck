@@ -16,8 +16,9 @@ normal plugin, with no container, port or access code.
 - Everything the web UI does today: sweep, extra targets (including pasted
   `tailscale status` / `netbird status -d`), live results, Stop, filter, search,
   sort, row details, hostname retry, score, what to fix, CSV/JSON export.
-- No edits to upstream files. This is a fork of `serversathome/pqcheck`, so
-  everything is added in new files.
+- No edits to upstream code. This is a fork, so the
+  plugin is added in new files. Only the user-facing documents were rewritten for
+  Unraid, at release time.
 
 ## Non-goals
 
@@ -68,9 +69,8 @@ once, DNS lookups on.
 - It releases the PHP session lock and disables response buffering.
 
 **Page.** A `.page` file with its own CSS and JS, all CSS scoped to one wrapper
-and colored from Unraid theme variables. The CSS starts from
-`2026-12-08-unraid-plugin-mockup.js`, with secondary text made brighter for gray
-and azure. The JS is a copy of the script in `internal/web/index.html`, changed
+and colored from Unraid theme variables. The CSS follows the approved
+mockup, with secondary text made brighter for gray and azure. The JS is a copy of the script in `internal/web/index.html`, changed
 only where it talks to the server and where the throwaway-session controls were.
 
 **Untrusted text.** Banners, certificate names and hostnames come from scanned

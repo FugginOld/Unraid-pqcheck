@@ -20,12 +20,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/probe"
-	"github.com/serversathome/pqcheck/internal/report"
-	"github.com/serversathome/pqcheck/internal/rules"
-	"github.com/serversathome/pqcheck/internal/scan"
-	"github.com/serversathome/pqcheck/internal/target"
-	"github.com/serversathome/pqcheck/internal/web"
+	"github.com/FugginOld/Unraid-pqcheck/internal/probe"
+	"github.com/FugginOld/Unraid-pqcheck/internal/report"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/scan"
+	"github.com/FugginOld/Unraid-pqcheck/internal/target"
+	"github.com/FugginOld/Unraid-pqcheck/internal/web"
 )
 
 // Set at build time with -ldflags "-X main.version=..." by the release
@@ -264,10 +264,8 @@ func isTerminal(w io.Writer) bool {
 const serveUsage = `pqcheck serve - the pqcheck web UI
 
 Starts a small web server on this machine, prints a link with a one-time
-access code, and stops by itself after a period of inactivity. Run it with
---rm so the container is deleted when it stops:
-
-  docker run --rm -it --network host ghcr.io/serversathome/pqcheck serve
+access code, and stops by itself after a period of inactivity. On Unraid you
+normally don't need it: use Tools > Post-Quantum Check.
 
 Flags:
 `

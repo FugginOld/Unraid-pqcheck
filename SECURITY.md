@@ -2,31 +2,29 @@
 
 ## Reporting a vulnerability
 
-Please **don't open a public issue** for a security problem in pqcheck.
+Please **don't open a public issue** for a security problem.
 
-Report it privately through GitHub instead: on this repository, go to **Security → Report a vulnerability** ([direct link](https://github.com/serversathome/pqcheck/security/advisories/new)). Include the version (`pqcheck --version`), how you ran it (binary, `go install`, Docker, web UI) and the steps to reproduce.
+Report it privately through GitHub: on this repository, go to **Security → Report a vulnerability** ([direct link](https://github.com/FugginOld/Unraid-pqcheck/security/advisories/new)). Include the plugin version (shown at the top of the scanner page), your Unraid version and the steps to reproduce.
 
-You can expect a first reply within a week. Fixes ship as a new release, and the advisory is published once a fixed version is out. Reporters are credited unless they'd rather not be.
-
-Only the latest release is supported. Please check you can reproduce the problem on it.
+Only the latest release is supported.
 
 ## What counts
 
-Examples of what we'd treat as a vulnerability:
+- using the plugin without being signed in to Unraid;
+- anything a scanned machine, or a file in the history folder, can do to the webGui or the server beyond being shown as a result;
+- making the plugin connect somewhere a user didn't ask it to, including sweeping public address ranges;
+- anything in the release package that isn't built from this repository.
 
-- getting into the web UI (`pqcheck serve`) without the access code, or using it to make pqcheck connect somewhere a user didn't ask it to (including public addresses without `--allow-public`)
-- a malicious server's response crashing pqcheck, hanging it, or making it do anything beyond reporting a result
-- anything in the release binaries or container images that isn't built from this repository
+A server being classified wrongly is a bug, not a vulnerability: please [open an issue](https://github.com/FugginOld/Unraid-pqcheck/issues/new/choose).
 
-A server being classified wrongly (for example reported as CLASSICAL when it supports ML-KEM) is a bug, not a vulnerability: please [open an issue](https://github.com/serversathome/pqcheck/issues/new/choose).
+## What the plugin sends over the network
 
-## What pqcheck sends over the network
+- **SSH:** connects, exchanges version banners and reads the server's key-exchange offer, then disconnects. It never authenticates.
+- **TLS:** sends ClientHellos to learn which key-exchange groups the server accepts, and completes a handshake to read the certificate. No HTTP requests.
+- **DNS:** looks up the names you give it and the reverse DNS of addresses it finds.
+- **Nothing else.** No telemetry and no data sent to anyone.
 
-pqcheck is a scanner, so it's worth being clear about what it does:
+## What it keeps on the server
 
-- **SSH:** it connects, exchanges version banners and reads the server's key-exchange offer (`KEXINIT`), then disconnects. It never authenticates and never sends credentials.
-- **TLS:** it sends TLS ClientHellos to learn which key-exchange groups the server accepts, and completes a handshake to read the certificate. It sends no HTTP requests.
-- **DNS:** it looks up the names you give it and, unless you pass `--no-dns`, the reverse DNS of addresses it finds.
-- **Nothing else.** No telemetry, no update checks, no data sent to the author or anyone else. Results stay on your machine. The web UI keeps them in memory only, until it shuts down.
-
-The web UI listens on port 8484 by default, requires the access code printed in your terminal, refuses to scan public addresses unless started with `--allow-public`, and shuts itself down after 15 minutes idle.
+- Settings and a summary of the last scan: `/boot/config/plugins/pqcheck`.
+- Scan history: the folder in the settings, `/mnt/user/appdata/pqcheck` by default. It lists the hosts and services found on your network, so treat that share accordingly.

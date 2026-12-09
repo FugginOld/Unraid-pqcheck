@@ -1,5 +1,5 @@
 name: unraid plugin
-# Date tags (2026.12.08) release the plugin; upstream's release.yml only takes v*.
+# Date tags (2026.12.08) release the plugin; release.yml only takes v*.
 on:
   push:
     branches: [main, dev]
@@ -12,10 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
       - run: php unraid/tests/lib_test.php
       - run: node unraid/tests/js_test.js
+      - run: bash unraid/tests/release_test.sh
       - run: for f in unraid/*.sh unraid/source/usr/local/emhttp/plugins/pqcheck/scripts/*.sh; do bash -n "$f"; done
       - run: python3 -c "import xml.dom.minidom as m; [m.parse(f) for f in ('pqcheck.plg','ca_profile.xml','plugins/pqcheck.xml')]"
+  # Push a date tag from main. Clients poll pqcheck.plg on main, so the commit
+  # that writes the version and md5 there is what ships.
   release:
     if: startsWith(github.ref, 'refs/tags/20')
     needs: test
@@ -24,10 +31,27 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: bash unraid/build.sh "$GITHUB_REF_NAME" | tee build.log
-      - run: gh release create "$GITHUB_REF_NAME" unraid/build/*.txz --notes "$(tail -n 1 build.log)"
+      - name: Tag must be main's tip
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_REF_NAME^{commit}")"
+      - name: Release notes from the CHANGES block
+        run: bash unraid/release.sh notes "$GITHUB_REF_NAME" > notes.md
+      - name: Build the package
+        run: bash unraid/build.sh "$GITHUB_REF_NAME"
+      - name: Write version and md5 into pqcheck.plg
+        run: |
+          bash unraid/release.sh stamp "$GITHUB_REF_NAME" unraid/build/*.txz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit pqcheck.plg -m "Release $GITHUB_REF_NAME"
+      - name: Publish the release, then point clients at it
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" unraid/build/*.txz -t "$GITHUB_REF_NAME" -F notes.md --generate-notes
+          git push origin main

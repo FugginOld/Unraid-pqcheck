@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
 )
 
 // The TLS probe sends a ClientHello that lists key-exchange groups but

@@ -5,7 +5,7 @@ package probe
 import (
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
 )
 
 // Status is the headline verdict for one target.

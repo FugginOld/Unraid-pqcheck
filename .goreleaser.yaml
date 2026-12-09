@@ -26,12 +26,12 @@ checksum:
   name_template: checksums.txt
 
 dockers_v2:
-  - images: ["ghcr.io/serversathome/pqcheck"]
+  - images: ["ghcr.io/fugginold/unraid-pqcheck"]
     tags: ["{{ .Version }}", "latest"]
     dockerfile: Dockerfile.goreleaser
     platforms: [linux/amd64, linux/arm64, linux/arm/v7]
     labels:
-      org.opencontainers.image.source: https://github.com/serversathome/pqcheck
+      org.opencontainers.image.source: https://github.com/FugginOld/Unraid-pqcheck
       org.opencontainers.image.description: Check whether your servers use post-quantum key exchange
 
 changelog:

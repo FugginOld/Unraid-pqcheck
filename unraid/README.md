@@ -1,19 +1,18 @@
-# pqcheck for Unraid
+# Developing the Unraid plugin
 
-pqcheck's web UI as a page in the Unraid webGui. No container, port or access
-code: your Unraid login covers it.
+How to use the plugin is in the [main README](../README.md).
 
-- **Tools > Post-Quantum Check**: scan, results, what to fix, history, export.
-- **Settings > User Utilities > Post-Quantum Check**: history folder, scheduled
-  scans, notifications.
-- **Dashboard tile** (Unraid 7.2+): the last score.
-- **`pqcheck`** command in the terminal, same as the [main README](../README.md).
+## Layout
 
-History goes to `/mnt/user/appdata/pqcheck` by default and is only written when
-the array provides it. Settings live in `/boot/config/plugins/pqcheck`. Subnet
-sweeps are limited to private ranges. Only x86_64 is built.
+| Path | What it is |
+| --- | --- |
+| `source/` | Everything installed under `/usr/local/emhttp/plugins/pqcheck` |
+| `../cmd/pqcheck-unraid`, `../internal/web/stdio.go` | The backend: the web API on stdin and stdout |
+| `../pqcheck.plg` | The plugin file Unraid installs |
+| `build.sh` | Builds the release package |
+| `dev-install.sh` | Installs a pushed commit on a box, without a release |
 
-## Development
+## Checks
 
 ```bash
 go test ./...
@@ -24,7 +23,18 @@ node unraid/tests/js_test.js
 `pqcheck.js` is a copy of the script in `internal/web/index.html`; the JS test
 fails when that file changes so the copy is updated on purpose.
 
-- Test a pushed commit on a box with `unraid/dev-install.sh`.
-- Release: set the version in `pqcheck.plg` on `dev`, push the matching date tag
-  (`2026.12.08`), put the md5 from the release notes into `pqcheck.plg`, and only
-  then merge to `main`, which is where installed plugins look for updates.
+## Releasing
+
+Work happens on `dev`.
+
+1. Add a `###YYYY.MM.DD###` block to `<CHANGES>` in `pqcheck.plg`.
+2. Merge `dev` into `main` and push.
+3. `git tag YYYY.MM.DD && git push origin YYYY.MM.DD` on that commit.
+
+The workflow tests, builds the package, writes the version and md5 into
+`pqcheck.plg` on `main` and publishes the release. Installed plugins read that
+file, so its commit is what ships. Date tags keep the `v*`
+binary-release workflow from running.
+
+For Community Apps, the template lives in
+[unraid-templates](https://github.com/FugginOld/unraid-templates).

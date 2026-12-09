@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/serversathome/pqcheck/internal/rules"
-	"github.com/serversathome/pqcheck/internal/scan"
+	"github.com/FugginOld/Unraid-pqcheck/internal/rules"
+	"github.com/FugginOld/Unraid-pqcheck/internal/scan"
 )
 
 func newTest(t *testing.T) (*Server, *httptest.Server, *http.Client) {
