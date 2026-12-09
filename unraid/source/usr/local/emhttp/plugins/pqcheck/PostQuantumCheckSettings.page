@@ -49,9 +49,10 @@ $opts = function (array $list, $cur) use ($h) {
   });
   // Offer this server's own subnet; the placeholder is only an example.
   const subnets = form.elements.subnets;
-  if (!subnets.value && !form.elements.targets.value) {
+  const empty = () => !subnets.value && !form.elements.targets.value;
+  if (empty()) {
     fetch("/plugins/pqcheck/api.php?op=info").then((r) => r.json())
-      .then((j) => { if (j.subnets && j.subnets.length && !subnets.value) subnets.value = j.subnets[0]; })
+      .then((j) => { if (j.subnets && j.subnets.length && empty()) subnets.value = j.subnets[0]; })   // still empty: nobody typed meanwhile
       .catch(() => {});
   }
   document.getElementById("pq-clear").addEventListener("click", () => {
