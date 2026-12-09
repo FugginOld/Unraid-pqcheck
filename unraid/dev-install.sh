@@ -32,8 +32,14 @@ done
 (cd "$T/$SRC" && find . -type f -exec sha256sum {} +) > "$T/installed"
 (cd "$P" && sha256sum -c --quiet "$T/installed")
 if [ -z "${PQ_DEST:-}" ]; then
-  # update_cron only reads schedules of plugins listed here (cleared by a reboot).
-  [ -e /var/log/plugins/pqcheck.plg ] || cp "$T/pqcheck.plg" /var/log/plugins/pqcheck.plg
+  # Register like an installed plugin (cleared by a reboot): update_cron needs the
+  # entry, and `plugin remove` only runs the removal steps when it is a symlink.
+  # A released install already links to the flash drive; leave that one alone.
+  REG=${PQ_REG:-/var/log/plugins/pqcheck.plg}
+  if [[ $(readlink "$REG") != /boot/* ]]; then
+    cp "$T/pqcheck.plg" /tmp/pqcheck.plg
+    ln -sfn /tmp/pqcheck.plg "$REG"
+  fi
   bash "$P/scripts/install.sh"
 fi
 echo "INSTALLED $VER ($(wc -l < "$T/installed") files verified)"
