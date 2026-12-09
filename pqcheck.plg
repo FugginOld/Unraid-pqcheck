@@ -11,12 +11,16 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="lock" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
 
 <CHANGES>
+###2026.12.09.1###
+- Rebuilt so the program files can be traced to the released source: they
+  are now built from a clean copy and checked before publishing. No other
+  changes.
+
 ###2026.12.09###
 - Security: temporary files are now created under random names and opened
   exclusively, so a planted symlink can no longer redirect the plugin's
   writes. Saved settings and scan history are readable by root only.
-- The program files are now built from a clean copy of the released source
-  and checked before publishing. The package is verified by SHA-256.
+- The package is now verified by SHA-256.
 
 ###2026.12.08###
 - First release: pqcheck as an Unraid page, with scan history, scheduled scans,

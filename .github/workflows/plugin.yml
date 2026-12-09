@@ -39,11 +39,24 @@ jobs:
           go-version-file: go.mod
       - name: Tag must be main's tip
         run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_REF_NAME^{commit}")"
+      # Notes go outside the checkout: an untracked file there marks the Go
+      # binaries vcs.modified=true, so their provenance can't be checked.
       - name: Release notes from the CHANGES block
-        run: bash unraid/release.sh notes "$GITHUB_REF_NAME" > notes.md
+        run: bash unraid/release.sh notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - name: Build the package
         run: bash unraid/build.sh "$GITHUB_REF_NAME"
-      - name: Write version and md5 into pqcheck.plg
+      - name: Binaries must come from a clean checkout of the tag
+        run: |
+          P=unraid/build/root/usr/local/emhttp/plugins/pqcheck
+          bash unraid/release.sh verify "$GITHUB_REF_NAME" "$P/pqcheck" "$P/pqcheck-unraid"
+          {
+            echo
+            echo "## Build"
+            echo
+            echo "- Commit: \`$(git rev-parse HEAD)\`, $(go version | cut -d' ' -f3), clean tree"
+            echo "- SHA-256: \`$(sha256sum unraid/build/*.txz | cut -d' ' -f1)\`"
+          } >> "$RUNNER_TEMP/notes.md"
+      - name: Write version and sha256 into pqcheck.plg
         run: |
           bash unraid/release.sh stamp "$GITHUB_REF_NAME" unraid/build/*.txz
           git config user.name "github-actions[bot]"
@@ -53,5 +66,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" unraid/build/*.txz -t "$GITHUB_REF_NAME" -F notes.md --generate-notes
+          gh release create "$GITHUB_REF_NAME" unraid/build/*.txz -t "$GITHUB_REF_NAME" -F "$RUNNER_TEMP/notes.md" --generate-notes
           git push origin main
