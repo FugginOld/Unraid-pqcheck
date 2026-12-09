@@ -15,7 +15,7 @@ Markdown="false"
     <div class="field"><label for="pq-targets">Extra targets (optional, one per line):</label>
       <textarea id="pq-targets" spellcheck="false" placeholder="https://proxmox.lan:8006&#10;ssh://nas.lan:2222&#10;https://10.0.0.5?sni=truenas.lan"></textarea>
       <div class="hint">Using <b>Tailscale</b> or <b>NetBird</b>? Paste the output of <code>tailscale status</code> or <code>netbird status -d</code> here and pqcheck checks every device on your mesh.</div></div>
-    <div class="scanbtn"><button id="pq-go" type="submit">Scan</button><button id="pq-cancel" type="button" style="display:none">Stop</button></div>
+    <div class="scanbtn"><button id="pq-go" type="submit">Scan</button><button id="pq-cancel" type="button" style="display:none">Stop</button><button id="pq-back" type="button">Back</button></div>
   </form>
   <div class="err" id="pq-err"></div>
   <div class="progress" id="pq-progress"><div></div></div>

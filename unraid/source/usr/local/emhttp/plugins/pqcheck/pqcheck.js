@@ -373,6 +373,9 @@ async function show(id) {
 $("history").addEventListener("click", (e) => { const el = e.target.closest("[data-id]"); if (el) show(el.dataset.id); });
 $("history").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.click(); });
 
+// Leaving also ends a running scan, like any other link would.
+$("back").onclick = () => (history.length > 1 ? history.back() : location.assign("/Tools"));
+
 // ---------- start ----------
 render(); renderFixes();
 (async () => {

@@ -50,6 +50,15 @@ setTimeout(() => {
   assert.ok(el("pq-history").innerHTML.includes("scope-&quot;"), "scope shown, escaped");
   assert.ok(el("pq-fixes").innerHTML.includes("service"), "fixes rendered");
   for (const e of Object.values(els)) assert.ok(!e.innerHTML.includes("<img"), "unescaped markup in " + e.id + ": " + e.innerHTML.slice(0, 300));
+  // Back: the previous page, or the Tools menu when this tab started here.
+  let went = [];
+  global.location = { assign: (u) => went.push(u) };
+  global.history = { length: 3, back: () => went.push("back") };
+  el("pq-back").onclick();
+  global.history.length = 1;
+  el("pq-back").onclick();
+  assert.deepStrictEqual(went, ["back", "/Tools"], "back button");
+
   // "What to fix": clicking an item filters the table, Clear undoes it.
   record.results.push({ target: "u", host: "10.0.0.9", protocol: "tls", port: 443, status: "CLASSICAL" });
   record.fixes = [{ status: "CLASSICAL", advice: "upgrade it", targets: ["10.0.0.9:443"] }];
