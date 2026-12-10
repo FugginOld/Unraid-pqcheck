@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
+<title>Unraid-pqcheck</title>
+
+<g transform="translate(-2 0)" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#F26B1D"><path d="M16 30 V90"/><path d="M94 30 L108 60 L94 90"/></g>
+<g stroke="#F4F4F5"><circle cx="40" cy="54" r="12"/><path d="M28 42 V90"/><circle cx="70" cy="54" r="12"/><path d="M82 42 V90"/></g>
+</g>
+</svg>
