@@ -8,7 +8,7 @@
 <!ENTITY sha256    "14a2e70fc603adcddb9daf0f639c5a4a8643f912b8fcb35d706efd925e473801">
 ]>
 
-<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="lock" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="Unraid-pqcheck.png" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
 
 <CHANGES>
 ###2026.12.09.1###

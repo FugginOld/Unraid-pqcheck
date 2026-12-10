@@ -1,7 +1,7 @@
 Menu="Utilities"
 Title="Post-Quantum Check"
-Icon="lock"
-Tag="lock"
+Icon="Unraid-pqcheck.png"
+Tag="Unraid-pqcheck.png"
 Markdown="false"
 ---
 <?PHP
