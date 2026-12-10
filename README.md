@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo/Unraid-pqcheck-mark-dark-bg.svg">
+  <img src="docs/logo/Unraid-pqcheck-mark-light-bg.svg" alt="Unraid-pqcheck logo: pq in quantum ket notation" width="96">
+</picture>
+
 # Unraid-pqcheck
 
 [![Plugin](https://github.com/FugginOld/Unraid-pqcheck/actions/workflows/plugin.yml/badge.svg)](https://github.com/FugginOld/Unraid-pqcheck/actions/workflows/plugin.yml)
