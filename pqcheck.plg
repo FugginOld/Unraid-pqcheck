@@ -11,6 +11,10 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="Unraid-pqcheck.png" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
 
 <CHANGES>
+###2026.12.09.2###
+- New logo on the Tools and Settings tiles, the page title and the Plugins page.
+- The Plugins page now lists the plugin as Unraid-pqcheck.
+
 ###2026.12.09.1###
 - Rebuilt so the program files can be traced to the released source: they
   are now built from a clean copy and checked before publishing. No other
