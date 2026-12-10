@@ -25,7 +25,7 @@ function pq_tile(array $state): string {
   <tr><td>
     <span class="tile-header">
       <span class="tile-header-left">
-        <i class="fa fa-lock f32"></i>
+        <img src="/plugins/pqcheck/images/Unraid-pqcheck.png" alt="" style="width:32px;height:32px">
         <div class="section"><h3 class="tile-header-main">Post-Quantum Check</h3><span>$sub</span></div>
       </span>
       <span class="tile-header-right"><span class="tile-header-right-controls">

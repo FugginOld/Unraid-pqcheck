@@ -175,6 +175,8 @@ ok(pq_config()['history_keep'] === 5, 'saved config read back');
 // Dashboard tile: no data, data, and nothing from the file reaches the page raw
 require __DIR__ . '/../source/usr/local/emhttp/plugins/pqcheck/tile.php';
 ok(str_contains(pq_tile([]), 'No scan yet'), 'tile without a scan');
+ok(str_contains(pq_tile([]), '/plugins/pqcheck/images/Unraid-pqcheck.png'), 'tile shows the logo');
+ok(str_contains(file_get_contents(__DIR__ . '/../source/usr/local/emhttp/plugins/pqcheck/PostQuantumCheckSettings.page'), 'pqcheck.css'), 'settings page loads the title icon style');
 $tile = pq_tile(['last' => ['time' => '<img>', 'source' => '<img>', 'pct' => '50<img>', 'pq' => '1<img>', 'checked' => '<img>', 'counts' => ['CLASSICAL' => '1<img>']]]);
 ok(str_contains($tile, '50%') && str_contains($tile, '1 to fix') && !str_contains($tile, '<img>'), 'tile values coerced');
 

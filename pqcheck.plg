@@ -11,6 +11,11 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="Unraid-pqcheck.png" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
 
 <CHANGES>
+###2026.12.09.3###
+- The Dashboard tile and the Settings page title now show the new logo at the
+  right size.
+- The results table adds its sort arrow without rewriting the column headings.
+
 ###2026.12.09.2###
 - New logo on the Tools and Settings tiles, the page title and the Plugins page.
 - The Plugins page now lists the plugin as Unraid-pqcheck.

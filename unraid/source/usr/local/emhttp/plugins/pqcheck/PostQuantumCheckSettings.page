@@ -4,6 +4,7 @@ Icon="Unraid-pqcheck.png"
 Tag="Unraid-pqcheck.png"
 Markdown="false"
 ---
+<link rel="stylesheet" href="<?PHP autov('/plugins/pqcheck/pqcheck.css')?>">
 <?PHP
 require_once '/usr/local/emhttp/plugins/pqcheck/lib.php';
 $c = pq_config();
