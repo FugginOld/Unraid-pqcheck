@@ -2,10 +2,10 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "pqcheck">
 <!ENTITY author    "FugginOld">
-<!ENTITY version   "2026.12.09.2">
+<!ENTITY version   "2026.12.09.3">
 <!ENTITY launch    "Tools/PostQuantumCheck">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/FugginOld/Unraid-pqcheck/main/pqcheck.plg">
-<!ENTITY sha256    "5503fc89a5043e0faef870fb0be981a71b9e3c052cc470b4b49e6298b20264fc">
+<!ENTITY sha256    "713a435e5b9e5db13b1aa221d615370bea9c2d0ed23fb9c3f97681d63a7262a4">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="Unraid-pqcheck.png" min="7.0.0" support="https://github.com/FugginOld/Unraid-pqcheck/issues">
