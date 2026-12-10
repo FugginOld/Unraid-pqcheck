@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert"), cr
 const repo = path.join(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(repo, f), "utf8").replace(/\r\n/g, "\n");
 
-const SOURCE_HASH = "c65e4426bbd372f7e868890afe88a690fc4f1db493504fc1fc0041cdda07ed5a";
+const SOURCE_HASH = "066e237f88e45ec5911865feb557455d3fe181ab6a2b927758ba25edb2d8a5f3";
 assert.strictEqual(crypto.createHash("sha256").update(read("internal/web/index.html")).digest("hex"), SOURCE_HASH,
   "internal/web/index.html changed: port the change to pqcheck.js, then update this hash");
 
